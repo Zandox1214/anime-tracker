@@ -220,10 +220,10 @@ function fromA(m){
     type:FMT[m.format]||m.format||'',total:m.episodes||0,year:m.seasonYear||0,season:(m.season||'').toLowerCase(),airing:STAT[m.status]||'',
     genres:[...(m.genres||[]),...(m.tags||[]).filter(t=>t.rank>=80&&!t.isMediaSpoiler).slice(0,3).map(t=>t.name)],
     tags:(m.tags||[]).filter(t=>!t.isMediaSpoiler&&t.rank>=60).slice(0,12).map(t=>[t.name,t.rank]),
-    studios:(m.studios?.nodes||[]).map(s=>s.name),mal:sc?sc/10:0}
+    studios:(m.studios?.nodes||[]).map(s=>s.name),mal:sc?sc/10:0,pop:m.popularity||0}
 }
 const byId=id=>typeof id==='number'?{idMal:id}:{id:+String(id).slice(2)};
-const META=['title','en','jp','img','thumb','type','total','year','season','airing','genres','tags','studios','mal'];
+const META=['title','en','jp','img','thumb','type','total','year','season','airing','genres','tags','studios','mal','pop'];
 function mergeMeta(it,m){for(const k of META){if(m[k]&&(!Array.isArray(m[k])||m[k].length))it[k]=m[k]}return it}
 
 /* ---------- header & routing ---------- */
@@ -254,18 +254,20 @@ function route(){
 window.addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 
 /* ---------- list ---------- */
-let filter=null,lq='',sort='u';
+let filter=null,lq='';
+const SORTS=[['u','Recently updated'],['t','Title (A–Z)'],['c','Community score'],['pop','Most popular'],['s','My score'],['p','Progress'],['y','Newest first'],['f','Recently finished']];
+const sortFor=f=>(prefs.sorts||{})[f]||'u';
 function vList(){
   const a=all();
   if(filter===null)filter=a.some(x=>x.status==='watching')?'watching':'all';
   const c=k=>k==='all'?a.length:a.filter(x=>x.status===k).length;
   app.innerHTML=`<main class="wrap"><div class="bar"><div class="chips" id="chips">${[...ST,'all'].map(k=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${filter===k}">${k==='all'?'All':SL[k]} · ${c(k)}</button>`).join('')}</div>
-  <div class="tools"><input id="lq" type="search" placeholder="Filter your list" aria-label="Filter your list" value="${esc(lq)}"><select id="sort" aria-label="Sort"><option value="u">Recent</option><option value="s">My score</option><option value="m">Average score</option><option value="t">Title</option><option value="p">Progress</option></select></div></div>
+  <div class="tools"><input id="lq" type="search" placeholder="Filter your list" aria-label="Filter your list" value="${esc(lq)}"><select id="sort" aria-label="Sort">${SORTS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div></div>
   <div id="grid" class="grid"></div></main>`;
-  $('#sort').value=sort;
+  $('#sort').value=sortFor(filter);
   $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;vList()}});
   $('#lq').addEventListener('input',e=>{lq=e.target.value;grid()});
-  $('#sort').addEventListener('change',e=>{sort=e.target.value;grid()});
+  $('#sort').addEventListener('change',e=>{prefs.sorts={...(prefs.sorts||{}),[filter]:e.target.value};store.set('at.prefs',prefs);grid()});
   $('#grid').addEventListener('click',e=>{const b=e.target.closest('[data-inc]');if(b){e.preventDefault();logEp(b.dataset.inc)}});
   grid();
 }
@@ -275,13 +277,14 @@ function grid(){
   const q=norm(lq);
   let a=all().filter(x=>(filter==='all'||x.status===filter)&&(!q||norm(x.title+' '+x.en).includes(q)));
   const pr=x=>x.total?x.ep/x.total:0;
-  const S={s:(p,r)=>(r.score||0)-(p.score||0),m:(p,r)=>(r.mal||0)-(p.mal||0),t:(p,r)=>p.title.localeCompare(r.title),p:(p,r)=>pr(r)-pr(p),u:(p,r)=>(r.u||0)-(p.u||0)};
-  a.sort(S[sort]);
+  const tb=(p,r)=>p.title.localeCompare(r.title);
+  const S={s:(p,r)=>(r.score||0)-(p.score||0)||tb(p,r),c:(p,r)=>(r.mal||0)-(p.mal||0)||tb(p,r),pop:(p,r)=>(r.pop||0)-(p.pop||0)||tb(p,r),t:tb,p:(p,r)=>pr(r)-pr(p)||tb(p,r),u:(p,r)=>(r.u||0)-(p.u||0),y:(p,r)=>(r.year||0)-(p.year||0)||tb(p,r),f:(p,r)=>(r.end||'').localeCompare(p.end||'')||(r.u||0)-(p.u||0)};
+  a.sort(S[sortFor(filter)]||S.u);
   if(!a.length){g.innerHTML='<p class="muted" style="grid-column:1/-1">Nothing here.</p>';return}
   g.innerHTML=a.map(x=>{
     const done=x.total&&x.ep>=x.total,pct=x.total?Math.min(100,x.ep/x.total*100):0;
     return `<a class="card" href="#/anime/${esc(x.id)}">${img(x.thumb||x.img,x.title)}
-    <div><h3>${esc(x.title)}</h3><div class="meta">${esc([x.type,x.year,x.total?x.total+' eps':'',x.score?'★ '+x.score:''].filter(Boolean).join(' · '))}</div>
+    <div><h3>${esc(x.title)}</h3><div class="meta">${esc([x.type,x.year,x.total?x.total+' eps':'',x.score?'★ '+x.score:'',sortFor(filter)==='c'&&x.mal?'Community '+(+x.mal).toFixed(1):'',sortFor(filter)==='pop'&&x.pop?x.pop.toLocaleString()+' members':''].filter(Boolean).join(' · '))}</div>
     <div class="meta">${esc(SL[x.status])} · ep ${esc(x.ep||0)}${x.total?' / '+esc(x.total):''}</div>${x.total?`<div class="prog"><i style="width:${pct}%"></i></div>`:''}</div>
     ${x.status!=='completed'&&!done?`<button type="button" class="inc" data-inc="${esc(x.id)}" aria-label="Log next episode of ${esc(x.title)}">+1</button>`:'<span></span>'}</a>`}).join('');
 }
@@ -325,10 +328,19 @@ function posterCard(m,extra=''){
   return `<div class="pc"><a href="#/anime/${esc(m.id)}" style="text-decoration:none;color:inherit;display:grid;gap:4px">${url(m.img||m.thumb)?`<img src="${esc(m.img||m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(m.title,'ph')}
   ${m.mal?`<span class="badge">★ ${esc((+m.mal).toFixed(1))}</span>`:''}<b>${esc(m.title)}</b>
   <span class="small muted">${esc([m.type,m.year,m.total?m.total+' eps':''].filter(Boolean).join(' · '))}</span></a>${extra}
-  ${on?`<span class="small muted">${esc(SL[on.status])} ✓</span>`:`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button></div>`}</div>`;
+  ${on?(on.status==='completed'?`<span class="small muted">Completed ✓</span>`:`<div class="acts"><span class="small muted" style="align-self:center;flex:1">${esc(SL[on.status])}</span><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`):`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`}</div>`;
 }
 function bindAdd(el){
   el.addEventListener('click',e=>{
+    const d=e.target.closest('[data-done]');
+    if(d){
+      const m=metaCache[d.dataset.done]||list[d.dataset.done];if(!m)return;
+      const prev=list[m.id]?{...list[m.id]}:null;
+      const base=prev||mergeMeta({id:m.id,score:0,start:'',notes:''},m);
+      const it={...base,status:'completed',ep:base.total||m.total||base.ep||0,end:base.end||today()};
+      save(it);d.parentElement.outerHTML=`<span class="small muted">Completed ✓</span>`;
+      toast('Marked '+m.title+' completed',()=>prev?save(prev):remove(m.id));return;
+    }
     const b=e.target.closest('[data-add]');if(!b)return;
     const m=metaCache[b.dataset.add];if(!m||list[m.id])return;
     const it=mergeMeta({id:m.id,status:'plan',ep:0,score:0,start:'',end:'',notes:''},m);save(it);
@@ -357,7 +369,7 @@ async function vAnime(id,t){
     if(t!==tok)return;full=j.Media;
   }catch(e){if(t===tok){$('#hero').insertAdjacentHTML('beforeend',`<p class="status">${esc(errMsg(e))}</p>`);$('#cast').innerHTML='';$('#recRow').innerHTML=''}return}
   const m=fromA(full);metaCache[id]=m;
-  if(list[id]){list[id]=mergeMeta(list[id],m);list[id].tags=m.tags;persist()}
+  if(list[id]){list[id]=mergeMeta(list[id],m);list[id].tags=m.tags;list[id].pop=m.pop||0;persist()}
   hero(m,full);mineBox(id);
   const syn=new DOMParser().parseFromString(String(full.description||'').replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent.trim();
   if(syn){$('#syn').textContent=syn;$('#synS').hidden=false}
@@ -697,7 +709,7 @@ async function malSync(first){
     if(bits.length||first)setTimeout(()=>malNote(''),5000);
     if(location.hash.startsWith('#/list')||!location.hash)grid();
     if(location.hash.startsWith('#/settings'))vSettings();
-    if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags)))enrich();
+    if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined)))enrich();
   }catch(e){
     malBusy=false;
     malNote(e.message==='signed out'?'MyAnimeList signed you out. Sign in again in settings.':'Could not sync with MyAnimeList right now. Your changes are saved and will sync later.');
@@ -816,7 +828,7 @@ async function importFile(e){
 let enriching=false;
 async function enrich(){
   if(enriching)return;enriching=true;
-  const todo=()=>all().filter(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags));
+  const todo=()=>all().filter(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined));
   const total=todo().length;let fails=0;const bn=$('#banner');
   while(true){
     const batch=todo().slice(0,50);if(!batch.length)break;
@@ -826,7 +838,7 @@ async function enrich(){
     try{
       const j=await gql(`query($ids:[Int]){Page(perPage:50){media(idMal_in:$ids,type:ANIME){${F}}}}`,{ids:batch.map(x=>x.id)},true);
       const got=new Set();
-      for(const m of j.Page?.media||[]){const it=list[m.idMal];if(it){const fm=fromA(m);list[m.idMal]=mergeMeta(it,{...fm,title:it.title||fm.title});list[m.idMal].tags=fm.tags;got.add(m.idMal)}}
+      for(const m of j.Page?.media||[]){const it=list[m.idMal];if(it){const fm=fromA(m);list[m.idMal]=mergeMeta(it,{...fm,title:it.title||fm.title});list[m.idMal].tags=fm.tags;list[m.idMal].pop=fm.pop||0;got.add(m.idMal)}}
       for(const x of batch)if(!got.has(x.id)&&list[x.id])list[x.id].noData=1;
       persist();fails=0;
     }catch(e){if(++fails>4){bn.textContent='Could not load all covers right now. Open Stats to try again later.';await sleep(4000);break}await sleep(5000)}
@@ -839,7 +851,7 @@ async function enrich(){
 applyTheme();
 route();
 if(mal&&!location.hash.startsWith('#/malauth'))setTimeout(()=>malSync(),1500);
-if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags)))enrich();
+if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined)))enrich();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.storage?.persist?.()}catch{}
 }
