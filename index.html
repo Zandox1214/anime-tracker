@@ -421,9 +421,10 @@ function mineBox(id){
 /* ---------- discover: taste learned from what you watch (scores only boost it) ---------- */
 const STW={completed:1,watching:.8,on_hold:.35,dropped:-.8,plan:.12};
 function itemW(x){return x.score>0?Math.max(-1.5,Math.min(2,(x.score-5.5)/2.25)):(STW[x.status]??0)}
+const GENERIC=new Set(['Male Protagonist','Female Protagonist','Heterosexual','Ensemble Cast','Primarily Adult Cast','Primarily Teen Cast','Primarily Female Cast','Primarily Male Cast','Primarily Child Cast','Episodic','Japan','Tokyo','Urban','Rural','Full Color','Flashback','Time Skip','Nudity']);
 function feats(x){
-  const f={};for(const g of x.genres||[])f[g]=1;
-  for(const [n,r] of x.tags||[])f[n]=Math.max(f[n]||0,r/100);
+  const f={};for(const g of x.genres||[])if(!GENERIC.has(g))f[g]=1;
+  for(const [n,r] of x.tags||[])if(!GENERIC.has(n))f[n]=Math.max(f[n]||0,r/100);
   return f;
 }
 let tasteCache=null;
