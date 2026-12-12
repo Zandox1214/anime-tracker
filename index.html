@@ -219,10 +219,11 @@ function fromA(m){
     img:url(m.coverImage?.extraLarge||m.coverImage?.large),thumb:url(m.coverImage?.medium||m.coverImage?.large),
     type:FMT[m.format]||m.format||'',total:m.episodes||0,year:m.seasonYear||0,season:(m.season||'').toLowerCase(),airing:STAT[m.status]||'',
     genres:[...(m.genres||[]),...(m.tags||[]).filter(t=>t.rank>=80&&!t.isMediaSpoiler).slice(0,3).map(t=>t.name)],
+    tags:(m.tags||[]).filter(t=>!t.isMediaSpoiler&&t.rank>=60).slice(0,12).map(t=>[t.name,t.rank]),
     studios:(m.studios?.nodes||[]).map(s=>s.name),mal:sc?sc/10:0}
 }
 const byId=id=>typeof id==='number'?{idMal:id}:{id:+String(id).slice(2)};
-const META=['title','en','jp','img','thumb','type','total','year','season','airing','genres','studios','mal'];
+const META=['title','en','jp','img','thumb','type','total','year','season','airing','genres','tags','studios','mal'];
 function mergeMeta(it,m){for(const k of META){if(m[k]&&(!Array.isArray(m[k])||m[k].length))it[k]=m[k]}return it}
 
 /* ---------- header & routing ---------- */
@@ -356,7 +357,7 @@ async function vAnime(id,t){
     if(t!==tok)return;full=j.Media;
   }catch(e){if(t===tok){$('#hero').insertAdjacentHTML('beforeend',`<p class="status">${esc(errMsg(e))}</p>`);$('#cast').innerHTML='';$('#recRow').innerHTML=''}return}
   const m=fromA(full);metaCache[id]=m;
-  if(list[id]){list[id]=mergeMeta(list[id],m);persist()}
+  if(list[id]){list[id]=mergeMeta(list[id],m);list[id].tags=m.tags;persist()}
   hero(m,full);mineBox(id);
   const syn=new DOMParser().parseFromString(String(full.description||'').replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent.trim();
   if(syn){$('#syn').textContent=syn;$('#synS').hidden=false}
@@ -417,60 +418,105 @@ function mineBox(id){
   let arm=false;$('#mDel').addEventListener('click',()=>{if(!arm){arm=true;$('#mDel').textContent='Tap again to remove';return}const prev=list[id];remove(id);mineBox(id);toast('Removed '+prev.title,()=>{save(prev);mineBox(id)})});
 }
 
-/* ---------- discover ---------- */
-function affinity(){
-  const r=all().filter(x=>x.score>0&&x.genres?.length);if(r.length<3)return null;
-  const mean=r.reduce((s,x)=>s+x.score,0)/r.length,g={};
-  for(const x of r)for(const k of x.genres){g[k]??={s:0,n:0};g[k].s+=x.score-mean;g[k].n++}
-  return g;
+/* ---------- discover: taste learned from what you watch (scores only boost it) ---------- */
+const STW={completed:1,watching:.8,on_hold:.35,dropped:-.8,plan:.12};
+function itemW(x){return x.score>0?Math.max(-1.5,Math.min(2,(x.score-5.5)/2.25)):(STW[x.status]??0)}
+function feats(x){
+  const f={};for(const g of x.genres||[])f[g]=1;
+  for(const [n,r] of x.tags||[])f[n]=Math.max(f[n]||0,r/100);
+  return f;
 }
-function fitOf(x,g){if(!g||!x.genres?.length)return null;const v=x.genres.map(k=>g[k]?g[k].s/Math.sqrt(g[k].n+1):0);return v.reduce((a,b)=>a+b,0)/Math.sqrt(v.length)}
-const fitLab=f=>f==null?'':f>0.8?'Strong fit':f>0.1?'Good fit':f>-0.5?'Maybe':'Long shot';
+let tasteCache=null;
+function taste(){
+  const key=Object.keys(list).length+':'+all().reduce((s,x)=>s+(x.u||0)%9973,0);
+  if(tasteCache?.key===key)return tasteCache.t;
+  const src=all().filter(x=>(x.genres?.length||x.tags?.length)&&itemW(x)!==0);
+  let t=null;
+  if(src.length>=3){
+    const p={},n={};let W=0;
+    for(const x of src){const w=itemW(x);W+=Math.abs(w);for(const [k,v] of Object.entries(feats(x))){p[k]=(p[k]||0)+w*v;n[k]=(n[k]||0)+v}}
+    const aff={};for(const k in p)aff[k]=p[k]/W*Math.min(1,n[k]/2);
+    const fitRaw=x=>{const f=feats(x),ks=Object.keys(f);if(!ks.length)return null;let s=0,d=0;for(const k of ks){s+=f[k]*(aff[k]||0);d+=f[k]}return s/Math.sqrt(d)};
+    const ref=src.filter(x=>itemW(x)>=.8).map(fitRaw).filter(v=>v!=null).sort((a,b)=>a-b);
+    const q=p=>ref.length?ref[Math.min(ref.length-1,Math.floor(p*ref.length))]:0;
+    t={aff,fitRaw,q25:q(.25),q50:q(.5),q75:q(.75),top:Object.entries(aff).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k])=>k)};
+  }
+  tasteCache={key,t};return t;
+}
+function fitOf(x,t){return t?t.fitRaw(x):null}
+function fitLab(f,t){if(f==null||!t)return '';return f>=t.q75?'Strong fit':f>=t.q50*.85?'Good fit':f>=t.q25*.7?'Maybe':'Long shot'}
+function whyTaste(m,t){
+  if(!t)return '';const f=feats(m);
+  const best=Object.keys(f).map(k=>[k,f[k]*(t.aff[k]||0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
+  return best.length?'Matches your taste for '+best.join(' and '):'';
+}
+function pickSeeds(){
+  const w=all().filter(x=>!x.custom&&itemW(x)>=.8);
+  const byW=[...w].sort((a,b)=>itemW(b)-itemW(a)||(b.end||'').localeCompare(a.end||'')||(b.u||0)-(a.u||0));
+  const recent=[...w].sort((a,b)=>(b.end||b.start||'').localeCompare(a.end||a.start||'')||(b.u||0)-(a.u||0));
+  const out=[],seen=new Set();
+  for(const x of [...byW.slice(0,5),...recent.slice(0,8),...byW.slice(5)]){if(out.length>=10)break;if(!seen.has(x.id)){seen.add(x.id);out.push(x)}}
+  return out;
+}
 function vDiscover(t){
-  const scored=all().filter(x=>x.score>=7).sort((a,b)=>b.score-a.score||(b.u||0)-(a.u||0));
-  const seeds=scored.length>=5?scored:[...scored,...all().filter(x=>x.status==='completed'&&!x.score).sort((a,b)=>(b.end||'').localeCompare(a.end||'')||(b.u||0)-(a.u||0))].slice(0,10);
-  const g=affinity();
-  const plan=all().filter(x=>x.status==='plan').map(x=>({x,f:fitOf(x,g)})).sort((a,b)=>(b.f??-99)-(a.f??-99)||(b.x.mal||0)-(a.x.mal||0));
+  const tt=taste(),seeds=pickSeeds();
+  const plan=all().filter(x=>x.status==='plan').map(x=>({x,f:fitOf(x,tt)})).sort((a,b)=>(b.f??-99)-(a.f??-99)||(b.x.mal||0)-(a.x.mal||0));
   const fy=store.get('at.foryou',null);
+  const rated=all().filter(x=>x.score>0).length;
   app.innerHTML=`<main class="wrap">
-  <section class="sect"><div class="sh"><h2>For you</h2>${seeds.length?`<button type="button" class="sec" id="fyBtn">${fy?'Refresh':'Get picks'}</button>`:''}</div>
-  <p class="small muted" style="margin:0">${seeds.length?(scored.length>=5?'From anime fans\' recommendations for the shows you rated 7 or higher.':'From anime fans\' recommendations for your top-rated and recently finished shows. Score more shows to sharpen these.'):'Score or finish a few shows to get picks here.'}</p><div id="fy"></div></section>
-  <section class="sect"><h2>Airing now, for your taste</h2><p class="small muted" style="margin:0">Currently airing shows not on your list${g?', ranked by how well their genres match what you score highly':', by average score'}.</p><div id="season"><p class="status">Loading…</p></div></section>
-  <section class="sect"><h2>Up next from your plan</h2><p class="small muted" style="margin:0">Your Plan to watch list${g?', ranked by fit to your taste':''}.</p>
-  <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(x.title)}</b><div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'Score '+(+x.mal).toFixed(1):''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
+  ${tt?`<section class="sect"><h2>Your taste</h2><p class="small muted" style="margin:0">Learned from the shows you've finished, are watching or dropped${rated?', with your scores counting extra':''}.</p><div class="tags">${tt.top.map(k=>`<span>${esc(k)}</span>`).join('')}</div></section>`:''}
+  <section class="sect"><div class="sh"><h2>For you</h2>${seeds.length||tt?`<button type="button" class="sec" id="fyBtn">${fy?'Refresh':'Get picks'}</button>`:''}</div>
+  <p class="small muted" style="margin:0">${seeds.length||tt?'Shows that match the genres and themes you watch most, plus what fans of your favourites also liked.':'Finish or start watching a few shows to get picks here.'}</p><div id="fy"></div></section>
+  <section class="sect"><h2>Airing now, for your taste</h2><p class="small muted" style="margin:0">Currently airing shows not on your list${tt?', ranked by how well they match your taste':', by average score'}.</p><div id="season"><p class="status">Loading…</p></div></section>
+  <section class="sect"><h2>Up next from your plan</h2><p class="small muted" style="margin:0">Your Plan to watch list${tt?', ranked by fit to your taste':''}.</p>
+  <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(x.title)}</b><div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'Score '+(+x.mal).toFixed(1):''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f,tt)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
   <div style="height:20px"></div></main>`;
   const el=app.querySelector('main');bindAdd(el);
   el.addEventListener('click',e=>{const b=e.target.closest('[data-hide]');if(!b)return;const m=metaCache[b.dataset.hide];hidden[b.dataset.hide]=m?.title||1;store.set('at.hidden',hidden);b.closest('.pc').remove();toast('Hidden '+(m?.title||''))});
-  if(fy)drawFy(fy.items);
-  $('#fyBtn')?.addEventListener('click',()=>buildFy(seeds.slice(0,10),t));
-  if(!fy&&seeds.length)buildFy(seeds.slice(0,10),t);
-  season(g,t);
+  if(fy&&fy.v===2)drawFy(fy.items);
+  $('#fyBtn')?.addEventListener('click',()=>buildFy(seeds,tt,t));
+  if((!fy||fy.v!==2)&&(seeds.length||tt))buildFy(seeds,tt,t);
+  season(tt,t);
 }
 function drawFy(items){
   const box=$('#fy');if(!box)return;
   const r=items.filter(m=>!list[m.id]&&!hidden[m.id]);
-  box.innerHTML=r.length?`<div class="poster">${r.slice(0,18).map(m=>posterCard(m,`<span class="why">Because you liked ${esc(m.because.slice(0,2).join(' and '))}</span><button type="button" class="muted small" data-hide="${esc(m.id)}" style="min-height:32px;padding:0">Not interested</button>`)).join('')}</div>`:'<p class="status">No new picks. Rate more shows or tap Refresh.</p>';
+  box.innerHTML=r.length?`<div class="poster">${r.slice(0,24).map(m=>posterCard(m,`<span class="why">${esc(m.why)}</span><button type="button" class="muted small" data-hide="${esc(m.id)}" style="min-height:32px;padding:0">Not interested</button>`)).join('')}</div>`:'<p class="status">No new picks right now. Tap Refresh later.</p>';
 }
-async function buildFy(seeds,t){
-  const box=$('#fy');box.innerHTML='<p class="status">Gathering fan recommendations…</p>';
-  const agg={};
+async function buildFy(seeds,tt,t){
+  const box=$('#fy');box.innerHTML='<p class="status">Finding shows for your taste…</p>';
+  const agg={},add=(r,fan,src)=>{if(!r||r.isAdult)return;const m=fromA(r);if(list[m.id]||hidden[m.id])return;const a=agg[m.id]??={...m,fan:0,because:[]};a.fan+=fan;if(src&&!a.because.includes(src))a.because.push(src)};
   const malIds=seeds.filter(s=>typeof s.id==='number').map(s=>s.id),alIds=seeds.filter(s=>typeof s.id!=='number').map(s=>+String(s.id).slice(2));
+  const topT=(tt?.top||[]).slice(0,6),gset=new Set(['Action','Adventure','Comedy','Drama','Ecchi','Fantasy','Horror','Mahou Shoujo','Mecha','Music','Mystery','Psychological','Romance','Sci-Fi','Slice of Life','Sports','Supernatural','Thriller']);
+  const tg=topT.filter(k=>gset.has(k)).slice(0,2),tags=topT.filter(k=>!gset.has(k)).slice(0,4);
   try{
-    const j=await gql(`query($m:[Int],$a:[Int]){m:Page(perPage:10){media(idMal_in:$m,type:ANIME){id idMal recommendations(sort:RATING_DESC,perPage:20){nodes{rating mediaRecommendation{${F}}}}}} a:Page(perPage:10){media(id_in:$a,type:ANIME){id idMal recommendations(sort:RATING_DESC,perPage:20){nodes{rating mediaRecommendation{${F}}}}}}}`,{m:malIds.length?malIds:[0],a:alIds.length?alIds:[0]});
+    const j=await gql(`query($m:[Int],$a:[Int],$g:[String],$tg:[String],$hasG:Boolean!,$hasT:Boolean!){
+      m:Page(perPage:10){media(idMal_in:$m,type:ANIME){id idMal recommendations(sort:RATING_DESC,perPage:15){nodes{rating mediaRecommendation{${F}}}}}}
+      a:Page(perPage:10){media(id_in:$a,type:ANIME){id idMal recommendations(sort:RATING_DESC,perPage:15){nodes{rating mediaRecommendation{${F}}}}}}
+      tg:Page(perPage:50) @include(if:$hasT){media(type:ANIME,isAdult:false,tag_in:$tg,averageScore_greater:68,popularity_greater:8000,sort:SCORE_DESC){${F}}}
+      gg:Page(perPage:50) @include(if:$hasG){media(type:ANIME,isAdult:false,genre_in:$g,averageScore_greater:70,popularity_greater:15000,sort:SCORE_DESC){${F}}}}`,
+      {m:malIds.length?malIds:[0],a:alIds.length?alIds:[0],g:tg.length?tg:['Action'],tg:tags.length?tags:['x'],hasG:!!tg.length,hasT:!!tags.length});
     for(const src of [...(j.m?.media||[]),...(j.a?.media||[])]){
-      const s=list[aid(src)];if(!s)continue;
-      for(const x of src.recommendations?.nodes||[]){const r=x.mediaRecommendation;if(!r||r.isAdult||x.rating<=0)continue;const m=fromA(r);if(list[m.id]||hidden[m.id])continue;
-        const a=agg[m.id]??={...m,pts:0,because:[]};a.pts+=Math.log2(1+x.rating)*((s.score||7)-5);if(!a.because.includes(s.title))a.because.push(s.title)}
+      const s=list[aid(src)];if(!s)continue;const sw=Math.max(.5,itemW(s));
+      for(const x of src.recommendations?.nodes||[])if(x.rating>0)add(x.mediaRecommendation,Math.log2(1+x.rating)*sw,s.title);
     }
+    for(const r of [...(j.tg?.media||[]),...(j.gg?.media||[])])add(r,0);
   }catch(e){if(t===tok)box.innerHTML=`<p class="status">${esc(errMsg(e))}</p>`;return}
-  const items=Object.values(agg).sort((a,b)=>b.pts-a.pts).slice(0,30);
-  store.set('at.foryou',{at:Date.now(),items});
+  const c=Object.values(agg);
+  const maxFan=Math.max(1,...c.map(x=>x.fan)),q75=tt?.q75||1;
+  for(const x of c){
+    const f=fitOf(x,tt);x.fitN=f==null?0:Math.max(-1,Math.min(1.5,f/(q75||1)));
+    x.pts=(tt?.6*x.fitN:0)+.4*(x.fan/maxFan)+.15*((x.mal||6)/10);
+    x.why=x.because.length&&(x.fan/maxFan>.25||!tt)?'Fans of '+x.because.slice(0,2).join(' and ')+' also liked this':(whyTaste(x,tt)||(x.because.length?'Fans of '+x.because[0]+' also liked this':''));
+  }
+  const items=c.sort((a,b)=>b.pts-a.pts).slice(0,30).map(({fan,fitN,pts,because,...m})=>m);
+  store.set('at.foryou',{v:2,at:Date.now(),items});
   if(t===tok){drawFy(items);const fb=$('#fyBtn');if(fb)fb.textContent='Refresh'}
 }
-async function season(g,t){
+async function season(tt,t){
   try{const all0=await airing();if(t!==tok)return;
-    const r=all0.filter(m=>!list[m.id]&&!hidden[m.id]).map(m=>({m,f:fitOf(m,g)})).sort((a,b)=>g?(b.f-a.f)||(b.m.mal-a.m.mal):b.m.mal-a.m.mal);
-    $('#season').innerHTML=`<div class="row">${r.map(({m,f})=>posterCard(m,f!=null?`<span class="fit" style="justify-self:start">${fitLab(f)}</span>`:'')).join('')}</div>`;
+    const r=all0.filter(m=>!list[m.id]&&!hidden[m.id]).map(m=>({m,f:fitOf(m,tt)})).sort((a,b)=>tt?((b.f??-9)-(a.f??-9))||(b.m.mal-a.m.mal):b.m.mal-a.m.mal);
+    $('#season').innerHTML=`<div class="row">${r.map(({m,f})=>posterCard(m,f!=null?`<span class="fit" style="justify-self:start">${fitLab(f,tt)}</span>`:'')).join('')}</div>`;
   }catch(e){if(t===tok)$('#season').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
 }
 
@@ -650,7 +696,7 @@ async function malSync(first){
     if(bits.length||first)setTimeout(()=>malNote(''),5000);
     if(location.hash.startsWith('#/list')||!location.hash)grid();
     if(location.hash.startsWith('#/settings'))vSettings();
-    if(all().some(x=>typeof x.id==='number'&&!x.img&&!x.noData))enrich();
+    if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags)))enrich();
   }catch(e){
     malBusy=false;
     malNote(e.message==='signed out'?'MyAnimeList signed you out. Sign in again in settings.':'Could not sync with MyAnimeList right now. Your changes are saved and will sync later.');
@@ -769,17 +815,17 @@ async function importFile(e){
 let enriching=false;
 async function enrich(){
   if(enriching)return;enriching=true;
-  const todo=()=>all().filter(x=>typeof x.id==='number'&&!x.img&&!x.noData);
+  const todo=()=>all().filter(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags));
   const total=todo().length;let fails=0;const bn=$('#banner');
   while(true){
     const batch=todo().slice(0,50);if(!batch.length)break;
     if(!navigator.onLine){bn.textContent='Offline. Covers will finish loading when you reconnect.';bn.hidden=false;await sleep(5000);continue}
     while(fg>0)await sleep(400);
-    bn.textContent=`Loading covers and details… ${total-todo().length} of ${total}`;bn.hidden=false;
+    bn.textContent=`Updating show details… ${total-todo().length} of ${total}`;bn.hidden=false;
     try{
       const j=await gql(`query($ids:[Int]){Page(perPage:50){media(idMal_in:$ids,type:ANIME){${F}}}}`,{ids:batch.map(x=>x.id)},true);
       const got=new Set();
-      for(const m of j.Page?.media||[]){const it=list[m.idMal];if(it){list[m.idMal]=mergeMeta(it,{...fromA(m),title:it.title||fromA(m).title});got.add(m.idMal)}}
+      for(const m of j.Page?.media||[]){const it=list[m.idMal];if(it){const fm=fromA(m);list[m.idMal]=mergeMeta(it,{...fm,title:it.title||fm.title});list[m.idMal].tags=fm.tags;got.add(m.idMal)}}
       for(const x of batch)if(!got.has(x.id)&&list[x.id])list[x.id].noData=1;
       persist();fails=0;
     }catch(e){if(++fails>4){bn.textContent='Could not load all covers right now. Open Stats to try again later.';await sleep(4000);break}await sleep(5000)}
@@ -792,7 +838,7 @@ async function enrich(){
 applyTheme();
 route();
 if(mal&&!location.hash.startsWith('#/malauth'))setTimeout(()=>malSync(),1500);
-if(all().some(x=>typeof x.id==='number'&&!x.img&&!x.noData))enrich();
+if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags)))enrich();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.storage?.persist?.()}catch{}
 }
