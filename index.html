@@ -177,8 +177,8 @@ let hidden=store.get('at.hidden',{});
 let prefs=store.get('at.prefs',{va:'Japanese'});
 const persist=()=>store.set('at.list',list);
 const all=()=>Object.values(list);
-function save(it){it.u=Date.now();list[it.id]=it;persist();header()}
-function remove(id){delete list[id];persist();header()}
+function save(it){it.u=Date.now();list[it.id]=it;persist();header();malMark(it.id,'put')}
+function remove(id){delete list[id];persist();header();malMark(id,'del')}
 
 /* ---------- toast ---------- */
 let undoFn=null,tT=0;
@@ -236,7 +236,7 @@ $('#hdrAdd').addEventListener('click',()=>location.hash='#/search');
 $('#hdrSet').addEventListener('click',()=>location.hash='#/settings');
 let tok=0;
 function route(){
-  const [r,arg,arg2]=(location.hash.slice(2)||'list').split('/');
+  const [r,arg,arg2]=(location.hash.slice(2).split('?')[0]||'list').split('/');
   const t=++tok;
   document.querySelectorAll('.tabbar a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   $('#figs').hidden=r!=='list';
@@ -244,6 +244,7 @@ function route(){
   if(r==='search')return vSearch(decodeURIComponent(arg||''),t);
   if(r==='season')return vSeason(arg,arg2,t);
   if(r==='settings')return vSettings();
+  if(r==='malauth')return malAuth();
   if(r==='discover')return vDiscover(t);
   if(r==='stats')return vStats();
   if(r==='anime')return vAnime(arg,t);
@@ -355,7 +356,7 @@ async function vAnime(id,t){
     if(t!==tok)return;full=j.Media;
   }catch(e){if(t===tok){$('#hero').insertAdjacentHTML('beforeend',`<p class="status">${esc(errMsg(e))}</p>`);$('#cast').innerHTML='';$('#recRow').innerHTML=''}return}
   const m=fromA(full);metaCache[id]=m;
-  if(list[id])save(mergeMeta(list[id],m));
+  if(list[id]){list[id]=mergeMeta(list[id],m);persist()}
   hero(m,full);mineBox(id);
   const syn=new DOMParser().parseFromString(String(full.description||'').replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent.trim();
   if(syn){$('#syn').textContent=syn;$('#synS').hidden=false}
@@ -536,6 +537,143 @@ async function vSeason(y,s,t){
   }catch(e){if(t===tok)$('#sCont').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
 }
 
+/* ---------- MyAnimeList sync (through the Cloudflare relay) ---------- */
+const RELAY='https://anime-tracker-mal.atifiqbal1214.workers.dev';
+const MS={watching:'watching',completed:'completed',on_hold:'on_hold',dropped:'dropped',plan:'plan_to_watch'};
+const MSR={watching:'watching',completed:'completed',on_hold:'on_hold',dropped:'dropped',plan_to_watch:'plan'};
+let mal=store.get('at.mal',null),malQ=store.get('at.malq',{}),malBusy=false,malTimer=0;
+const saveMal=()=>store.set('at.mal',mal),saveQ=()=>store.set('at.malq',malQ);
+const rnd=n=>{const c='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~',a=crypto.getRandomValues(new Uint8Array(n));return[...a].map(x=>c[x%c.length]).join('')};
+function malMark(id,op){
+  if(!mal||typeof id!=='number')return;
+  malQ[id]=op;saveQ();clearTimeout(malTimer);malTimer=setTimeout(malFlush,1500);
+}
+function malLogin(){
+  const v=rnd(96),st=rnd(24);store.set('at.pkce',{v,st,at:Date.now()});
+  location.href=RELAY+'/login?challenge='+v+'&state='+st;
+}
+async function malTokenCall(body){
+  const r=await fetch(RELAY+'/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.access_token)throw Object.assign(new Error(j.message||j.error||('HTTP '+r.status)),{status:r.status});
+  return{at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||2592000)*1000};
+}
+async function malAuth(){
+  app.innerHTML='<main class="wrap"><p class="status">Connecting to MyAnimeList…</p></main>';
+  const q=new URLSearchParams(location.hash.split('?')[1]||''),pk=store.get('at.pkce',null);
+  const fail=t=>{app.innerHTML=`<main class="wrap"><section class="sect"><h2>Sign-in didn't finish</h2><p class="muted">${esc(t)}</p><p><a class="pri filebtn" style="text-decoration:none" href="#/settings">Back to settings</a></p></section></main>`};
+  if(q.get('error'))return fail('MyAnimeList said: '+q.get('error')+'.');
+  if(!pk||pk.st!==q.get('state'))return fail('This sign-in link is out of date. Start again from settings.');
+  try{
+    const tk=await malTokenCall({code:q.get('code'),code_verifier:pk.v});
+    mal={...tk,user:''};saveMal();localStorage.removeItem('at.pkce');
+    try{const me=await malApi('/users/@me');mal.user=me.name||'';saveMal()}catch{}
+    history.replaceState(null,'',location.pathname+'#/settings');route();
+    malSync(true);
+  }catch(e){fail('Could not finish signing in ('+e.message+'). Try again.')}
+}
+async function malToken(){
+  if(!mal)throw new Error('signed out');
+  if(mal.exp-Date.now()<86400000){
+    try{const tk=await malTokenCall({refresh_token:mal.rt});mal={...mal,...tk};saveMal()}
+    catch(e){if(e.status===400||e.status===401){mal=null;saveMal();malNote('MyAnimeList signed you out. Sign in again in settings to keep syncing.');throw new Error('signed out')}throw e}
+  }
+  return mal.at;
+}
+async function malApi(path,opt={},retry=true){
+  const at=await malToken();
+  const r=await fetch(RELAY+'/v2'+path,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+at}});
+  if(r.status===401&&retry){mal.exp=0;return malApi(path,opt,false)}
+  if(r.status===404&&opt.method==='DELETE')return{};
+  if(!r.ok)throw Object.assign(new Error('MAL '+r.status),{status:r.status});
+  return r.status===204?{}:r.json().catch(()=>({}));
+}
+function malNote(t){const b=$('#banner');if(!t){b.hidden=true;return}b.textContent=t;b.hidden=false}
+async function malFlush(){
+  if(!mal||malBusy)return;malBusy=true;
+  try{
+    for(const id of Object.keys(malQ)){
+      const op=malQ[id],x=list[id];
+      if(op==='del')await malApi('/anime/'+id+'/my_list_status',{method:'DELETE'});
+      else if(x){
+        const f=new URLSearchParams({status:MS[x.status]||'plan_to_watch',num_watched_episodes:String(+x.ep||0),score:String(+x.score||0)});
+        if(x.start)f.set('start_date',x.start);if(x.end)f.set('finish_date',x.end);
+        const r=await malApi('/anime/'+id+'/my_list_status',{method:'PATCH',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:f.toString()});
+        if(list[id]){list[id].malSeen=1;list[id].malAt=Date.parse(r.updated_at)||Date.now()}
+      }
+      if(malQ[id]===op)delete malQ[id];saveQ();persist();
+      await sleep(350);
+    }
+    mal&&(mal.last=Date.now(),saveMal());
+  }catch(e){if(e.message!=='signed out')console.warn('MAL push paused',e)}
+  malBusy=false;
+}
+async function malSync(first){
+  if(!mal||malBusy)return;
+  await malFlush();if(!mal)return;
+  malBusy=true;malNote('Syncing with MyAnimeList…');
+  try{
+    const remote=new Map();
+    let path='/users/@me/animelist?fields=list_status,num_episodes,media_type&limit=1000&nsfw=true';
+    while(path){
+      const j=await malApi(path);
+      for(const e of j.data||[])remote.set(e.node.id,e);
+      const nx=j.paging?.next;path=nx?nx.replace(/^https:\/\/api\.myanimelist\.net\/v2/,''):'';
+      if(path)await sleep(400);
+    }
+    const FT={tv:'TV',movie:'Movie',ova:'OVA',ona:'ONA',special:'Special',music:'Music',tv_special:'Special'};
+    let added=0,updated=0,removed=0,pushed=0;
+    for(const [id,e] of remote){
+      const ls=e.list_status,rAt=Date.parse(ls.updated_at)||0,x=list[id];
+      const r={status:MSR[ls.status]||'plan',ep:ls.num_episodes_watched||0,score:ls.score||0,start:ls.start_date||'',end:ls.finish_date||''};
+      if(!x){
+        list[id]={id,title:e.node.title,img:url(e.node.main_picture?.large),thumb:url(e.node.main_picture?.medium),type:FT[e.node.media_type]||'',total:e.node.num_episodes||0,genres:[],notes:'',...r,u:rAt,malAt:rAt,malSeen:1};added++;continue;
+      }
+      x.malSeen=1;
+      const same=x.status===r.status&&(+x.ep||0)===r.ep&&(+x.score||0)===r.score;
+      if(same){x.malAt=rAt;continue}
+      if(malQ[id])continue;
+      if(rAt>(x.u||0)){Object.assign(x,r,{u:rAt,malAt:rAt});if(!x.img&&e.node.main_picture)x.img=url(e.node.main_picture.large),x.thumb=url(e.node.main_picture.medium);updated++}
+      else{malQ[id]='put';pushed++}
+    }
+    for(const x of all()){
+      if(typeof x.id!=='number'||remote.has(x.id)||malQ[x.id])continue;
+      if(x.malSeen){delete list[x.id];removed++}
+      else{malQ[x.id]='put';pushed++}
+    }
+    persist();saveQ();header();
+    malBusy=false;
+    if(Object.keys(malQ).length)await malFlush();
+    mal.last=Date.now();saveMal();
+    const bits=[added&&added+' added',updated&&updated+' updated',removed&&removed+' removed',pushed&&pushed+' sent to MAL'].filter(Boolean);
+    malNote(bits.length?'MyAnimeList sync: '+bits.join(', ')+'.':first?'Synced with MyAnimeList. Everything matches.':'');
+    if(bits.length||first)setTimeout(()=>malNote(''),5000);
+    if(location.hash.startsWith('#/list')||!location.hash)grid();
+    if(location.hash.startsWith('#/settings'))vSettings();
+    if(all().some(x=>typeof x.id==='number'&&!x.img&&!x.noData))enrich();
+  }catch(e){
+    malBusy=false;
+    malNote(e.message==='signed out'?'MyAnimeList signed you out. Sign in again in settings.':'Could not sync with MyAnimeList right now. Your changes are saved and will sync later.');
+    setTimeout(()=>malNote(''),6000);
+  }
+}
+function malSection(){
+  if(RELAY.startsWith('PASTE'))return '';
+  const n=Object.keys(malQ).length;
+  return `<section class="sect"><h2>MyAnimeList sync</h2>${mal?`
+  <p style="margin:0">Signed in${mal.user?' as <b>'+esc(mal.user)+'</b>':''}. Changes you make here are sent to MyAnimeList, and changes made on MAL come back when you open the app.</p>
+  <p class="small muted">${mal.last?'Last synced '+esc(new Date(mal.last).toLocaleString()):'Not synced yet'}${n?` · ${n} change${n>1?'s':''} waiting to send`:''}</p>
+  <div class="drow"><button type="button" class="pri" id="malSync">Sync now</button><button type="button" class="sec" id="malOut">Sign out</button></div>`:`
+  <p style="margin:0">Sign in to keep this list and your MyAnimeList account in step, in both directions.</p>
+  <div class="drow"><button type="button" class="pri" id="malIn">Sign in with MyAnimeList</button></div>`}</section>`;
+}
+function bindMal(){
+  $('#malIn')?.addEventListener('click',malLogin);
+  $('#malSync')?.addEventListener('click',()=>{$('#malSync').disabled=true;malSync(true)});
+  let arm=false;$('#malOut')?.addEventListener('click',()=>{if(!arm){arm=true;$('#malOut').textContent='Tap again to sign out';return}mal=null;malQ={};saveMal();saveQ();vSettings()});
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mal&&Date.now()-(mal.last||0)>120000)malSync()});
+
 /* ---------- appearance ---------- */
 const COLORS=[['#e3263a','Red'],['#ec4899','Pink'],['#f97316','Orange'],['#eab308','Gold'],['#16a34a','Green'],['#0d9488','Teal'],['#2563eb','Blue'],['#6366f1','Indigo'],['#475569','Slate']];
 const FONTS={
@@ -562,7 +700,7 @@ function setTheme(p){prefs.theme={...(prefs.theme||{}),...p};store.set('at.prefs
 function vSettings(){
   const th=prefs.theme||{},cur=(th.color||'#e3263a').toLowerCase();
   Object.keys(FONTS).forEach(loadFont);
-  app.innerHTML=`<main class="wrap">
+  app.innerHTML=`<main class="wrap">${malSection()}
   <section class="sect"><h2>Theme colour</h2><p class="small muted" style="margin:0">Used for the header, buttons and highlights.</p>
   <div class="sw" id="sw">${COLORS.map(([h,n])=>`<button type="button" data-c="${h}" aria-label="${n}" aria-pressed="${cur===h}" style="background:${h}"></button>`).join('')}
   <label title="Pick any colour" aria-label="Custom colour" style="${COLORS.some(c=>c[0]===cur)?'':'border:3px solid var(--ink);background:'+esc(cur)}">＋<input type="color" id="cc" value="${esc(cur)}"></label></div></section>
@@ -573,6 +711,7 @@ function vSettings(){
   $('#cc').addEventListener('change',e=>setTheme({color:e.target.value}));
   $('#mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setTheme({mode:b.dataset.m})});
   $('#fonts').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b)setTheme({font:b.dataset.f})});
+  bindMal();
   $('#reset').addEventListener('click',()=>{prefs.theme={};store.set('at.prefs',prefs);applyTheme();vSettings()});
 }
 
@@ -652,6 +791,7 @@ async function enrich(){
 /* ---------- start ---------- */
 applyTheme();
 route();
+if(mal&&!location.hash.startsWith('#/malauth'))setTimeout(()=>malSync(),1500);
 if(all().some(x=>typeof x.id==='number'&&!x.img&&!x.noData))enrich();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.storage?.persist?.()}catch{}

@@ -1,5 +1,5 @@
 // Offline support: app shell cached, MAL images cached, MAL data network-first with cached fallback.
-const V = 'anime-tracker-v4';
+const V = 'anime-tracker-v5';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
