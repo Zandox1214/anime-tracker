@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anime tracker</title>
+<meta name="theme-color" content="#e3263a">
+<meta name="description" content="Personal anime tracker with MyAnimeList data">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121014);--ink:light-dark(#17141c,#f4eef2);--mute:light-dark(#6d6571,#a89fa8);--line:light-dark(#ece6ea,#2c252e);--red:light-dark(#e3263a,#f2384b);--pink:light-dark(#fff0f1,#2a161b);--card:light-dark(#fff,#1a161c);--field:light-dark(#f7f3f5,#221c24)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+h1,h2,h3,.disp{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-weight:400;line-height:1.1;margin:0}
+a{color:var(--red)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px;padding:0 16px;font-weight:700}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{font-size:16px;background:var(--field);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px;width:100%}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+.pri{background:var(--red);color:#fff}.sec{background:var(--pink);color:var(--red)}
+.muted{color:var(--mute)}.small{font-size:13px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--red);color:#fff;padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;gap:12px;padding-block:16px}
+.top h1{font-size:clamp(28px,6vw,40px);flex:1}
+.top button{background:#fff;color:#c01628}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:18px}
+.figs b{display:block;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(24px,6vw,36px);line-height:1.1}
+.figs span{font-size:14px;opacity:.9}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar a{display:grid;place-items:center;gap:0;padding:8px 0 6px;text-decoration:none;color:var(--mute);font-size:13px;font-weight:700;min-height:56px}
+.tabbar a svg{width:24px;height:24px}
+.tabbar a[aria-current=page]{color:var(--red)}
+.banner{background:var(--pink);color:var(--red);font-size:14px;font-weight:700;padding:8px 16px;text-align:center}
+
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding-block:14px 6px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.chip{flex:none;background:var(--field);border:1px solid var(--line);border-radius:999px;font-weight:500;padding:0 14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%}
+.tools select{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;padding-block:8px 24px}
+.card{display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;text-decoration:none;color:inherit}
+.cov{width:68px;aspect-ratio:225/320;border-radius:10px;object-fit:cover;background:var(--field);display:grid;place-items:center;color:#fff;font:400 28px "Dela Gothic One",sans-serif;overflow:hidden}
+.card h3{font:700 16px/1.25 "Zen Kaku Gothic New",sans-serif;margin:0 0 2px;overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--mute)}
+.prog{height:6px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--red)}
+.inc{background:var(--pink);color:var(--red);font-size:18px;min-width:52px;padding:0 10px}
+.empty{padding:40px 0;text-align:center}
+.empty h2{font-size:26px;margin-bottom:8px}
+
+.poster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,150px),1fr));gap:12px;padding-block:10px 20px}
+.pc{text-decoration:none;color:inherit;display:grid;gap:4px;align-content:start;position:relative}
+.pc img,.pc .ph{width:100%;aspect-ratio:225/320;object-fit:cover;border-radius:12px;background:var(--field)}
+.pc b{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.pc .badge{position:absolute;top:6px;left:6px;background:rgb(0 0 0 / .72);color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:2px 7px}
+.pc .why{font-size:12px;color:var(--mute);line-height:1.35}
+.pc .acts{display:flex;gap:4px}
+.pc .acts button{min-height:36px;padding:0 10px;font-size:13px;flex:1}
+.row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.row .pc{flex:none;width:132px;scroll-snap-align:start}
+.sect{padding-block:22px 6px}
+.sect h2{font-size:24px;margin-bottom:4px}
+.sh{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.status{padding:12px 0;color:var(--mute)}
+
+.hero{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:16px;padding-block:18px 8px;align-items:start}
+.hero img{width:100%;border-radius:14px;aspect-ratio:225/320;object-fit:cover;background:var(--field)}
+.hero h1{font-size:clamp(24px,5vw,36px);overflow-wrap:anywhere}
+.alt{color:var(--mute);font-size:14px;margin-top:4px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));gap:8px;margin-top:12px}
+.kv div{background:var(--pink);border-radius:12px;padding:8px 10px}
+.kv b{display:block;font:400 20px/1.1 "Dela Gothic One",sans-serif;color:var(--red)}
+.kv span{font-size:12px;color:var(--mute)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tags span{background:var(--field);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px}
+.mine{background:var(--card);border:2px solid var(--red);border-radius:18px;padding:14px;display:grid;gap:10px;margin-top:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}
+.step button{padding:0;background:var(--pink);color:var(--red);font-size:20px}
+.step input{text-align:center}
+.syn{white-space:pre-line}
+.cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:10px;margin-top:10px}
+.cm{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1fr) 52px;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.cm img,.cm .ph{width:52px;height:70px;border-radius:8px;object-fit:cover;background:var(--field)}
+.cm b{font-size:14px;line-height:1.25;display:block;overflow-wrap:anywhere}
+.cm .r{text-align:end}
+.danger{color:var(--red)}
+
+.bars{display:grid;gap:8px;margin-top:12px}
+.brow{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+.brow .t{height:22px;background:var(--field);border-radius:6px;overflow:hidden}
+.brow .t i{display:block;height:100%;background:var(--red);border-radius:6px}
+.brow .n{text-align:end;font-weight:700}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px;margin-top:12px}
+.big div{background:var(--pink);border-radius:14px;padding:14px}
+.big b{display:block;font:400 28px/1.1 "Dela Gothic One",sans-serif;color:var(--red)}
+.drow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.filebtn{display:inline-grid;place-items:center;min-height:44px;padding:0 16px;border-radius:12px;font-weight:700;cursor:pointer}
+.qrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center;text-decoration:none;color:inherit}
+.qrow img,.qrow .ph{width:44px;height:62px;border-radius:6px;object-fit:cover;background:var(--field)}
+.fit{font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--pink);color:var(--red);white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;z-index:20;max-width:calc(100vw - 24px);box-shadow:0 6px 24px rgb(0 0 0 / .25)}
+.toast button{color:var(--bg);text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top"><h1>Anime tracker</h1><button type="button" id="hdrAdd">+ Add</button></div>
+  <div class="wrap figs" id="figs">
+    <div><b id="fWatch">0</b><span>watching now</span></div>
+    <div><b id="fEps">0</b><span>episodes watched</span></div>
+    <div><b id="fMean">–</b><span>mean score</span></div>
+  </div>
+</header>
+<div id="banner" class="banner" hidden></div>
+<div id="app"></div>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#/list" data-r="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>My list</a>
+  <a href="#/search" data-r="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</a>
+  <a href="#/discover" data-r="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Discover</a>
+  <a href="#/stats" data-r="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</a>
+</nav>
+
+<div id="toast" class="toast" hidden role="status"><span id="toastTxt"></span><button type="button" id="toastUndo">Undo</button></div>
+
+<script>
+{
+const J='https://api.jikan.moe/v4';
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const url=u=>typeof u==='string'&&u.startsWith('https://')?u:'';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const ST=['watching','plan','completed','on_hold','dropped'];
+const SL={watching:'Watching',plan:'Plan to watch',completed:'Completed',on_hold:'On hold',dropped:'Dropped'};
+const name=n=>{n=String(n||'');const p=n.split(', ');return p.length===2?p[1]+' '+p[0]:n};
+const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
+const ph=(t,cls='cov')=>`<div class="${cls} ph" style="background:linear-gradient(160deg,hsl(${hue(t)} 70% 52%),hsl(${(hue(t)+40)%360} 70% 34%));display:grid;place-items:center;color:#fff;font:400 24px 'Dela Gothic One',sans-serif" aria-hidden="true">${esc((String(t).match(/[A-Za-z0-9]/)||['?'])[0].toUpperCase())}</div>`;
+const img=(src,t,cls='cov')=>url(src)?`<img class="${cls}" src="${esc(url(src))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(t,cls);
+
+/* ---------- storage ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{toast('Phone storage is full. Export a backup.');return false}}};
+let list=store.get('at.list',{});
+let hidden=store.get('at.hidden',{});
+let prefs=store.get('at.prefs',{va:'Japanese'});
+const persist=()=>store.set('at.list',list);
+const all=()=>Object.values(list);
+function save(it){it.u=Date.now();list[it.id]=it;persist();header()}
+function remove(id){delete list[id];persist();header()}
+
+/* ---------- toast ---------- */
+let undoFn=null,tT=0;
+function toast(t,undo){$('#toastTxt').textContent=t;undoFn=undo||null;$('#toastUndo').hidden=!undo;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('#toast').hidden=true,5000)}
+$('#toastUndo').addEventListener('click',()=>{if(undoFn)undoFn();$('#toast').hidden=true;route()});
+
+/* ---------- Jikan (MyAnimeList) client: ~2 requests/second, retries on rate limit ---------- */
+const cache=new Map();let last=0,chain=Promise.resolve(),fg=0;
+function jget(path,bg){
+  if(cache.has(path))return Promise.resolve(cache.get(path));
+  if(!bg)fg++;
+  const p=chain.then(async()=>{
+    for(let a=0;a<5;a++){
+      const w=last+(bg?1100:450)-Date.now();if(w>0)await sleep(w);
+      last=Date.now();let r;
+      try{r=await fetch(J+path)}catch{if(a>=2)throw new Error('offline');await sleep(1500);continue}
+      if(r.status===429||r.status>=500){await sleep(1200*(a+1));continue}
+      if(r.status===404)throw new Error('not found');
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const j=await r.json();cache.set(path,j);return j;
+    }
+    throw new Error('busy');
+  });
+  chain=p.catch(()=>{});
+  return bg?p:p.finally(()=>fg--);
+}
+const errMsg=e=>e.message==='offline'?'You seem to be offline.':e.message==='busy'?'MyAnimeList data is busy right now. Try again in a minute.':'Could not load data from MyAnimeList.';
+function fromJ(a){
+  const im=a.images?.webp?.image_url||a.images?.jpg?.image_url||'';
+  return{id:a.mal_id,title:a.title||'',en:a.title_english||'',jp:a.title_japanese||'',img:url(a.images?.webp?.large_image_url||a.images?.jpg?.large_image_url||im),thumb:url(im),
+    type:a.type||'',total:a.episodes||0,year:a.year||(a.aired?.prop?.from?.year)||0,season:a.season||'',airing:a.status||'',
+    genres:[...(a.genres||[]),...(a.themes||[]),...(a.demographics||[])].map(g=>g.name).slice(0,8),studios:(a.studios||[]).map(s=>s.name),mal:a.score||0}
+}
+const META=['title','en','jp','img','thumb','type','total','year','season','airing','genres','studios','mal'];
+function mergeMeta(it,m){for(const k of META){if(m[k]&&(!Array.isArray(m[k])||m[k].length))it[k]=m[k]}return it}
+
+/* ---------- header & routing ---------- */
+function header(){
+  const a=all();
+  $('#fWatch').textContent=a.filter(x=>x.status==='watching').length;
+  $('#fEps').textContent=a.reduce((s,x)=>s+(+x.ep||0),0).toLocaleString();
+  const sc=a.filter(x=>x.score>0);$('#fMean').textContent=sc.length?(sc.reduce((s,x)=>s+x.score,0)/sc.length).toFixed(2):'–';
+}
+$('#hdrAdd').addEventListener('click',()=>location.hash='#/search');
+let tok=0;
+function route(){
+  const [r,arg]=(location.hash.slice(2)||'list').split('/');
+  const t=++tok;
+  document.querySelectorAll('.tabbar a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('#figs').hidden=r!=='list';
+  header();
+  if(r==='search')return vSearch(decodeURIComponent(arg||''),t);
+  if(r==='discover')return vDiscover(t);
+  if(r==='stats')return vStats();
+  if(r==='anime')return vAnime(arg,t);
+  vList();
+}
+window.addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+
+/* ---------- list ---------- */
+let filter=null,lq='',sort='u';
+function vList(){
+  const a=all();
+  if(filter===null)filter=a.some(x=>x.status==='watching')?'watching':'all';
+  const c=k=>k==='all'?a.length:a.filter(x=>x.status===k).length;
+  app.innerHTML=`<main class="wrap"><div class="bar"><div class="chips" id="chips">${[...ST,'all'].map(k=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${filter===k}">${k==='all'?'All':SL[k]} · ${c(k)}</button>`).join('')}</div>
+  <div class="tools"><input id="lq" type="search" placeholder="Filter your list" aria-label="Filter your list" value="${esc(lq)}"><select id="sort" aria-label="Sort"><option value="u">Recent</option><option value="s">My score</option><option value="m">MAL score</option><option value="t">Title</option><option value="p">Progress</option></select></div></div>
+  <div id="grid" class="grid"></div></main>`;
+  $('#sort').value=sort;
+  $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;vList()}});
+  $('#lq').addEventListener('input',e=>{lq=e.target.value;grid()});
+  $('#sort').addEventListener('change',e=>{sort=e.target.value;grid()});
+  $('#grid').addEventListener('click',e=>{const b=e.target.closest('[data-inc]');if(b){e.preventDefault();logEp(b.dataset.inc)}});
+  grid();
+}
+function grid(){
+  const g=$('#grid');if(!g)return;
+  if(!all().length){g.innerHTML=`<div class="empty" style="grid-column:1/-1"><h2>Your list is empty</h2><p class="muted">Search MyAnimeList to add shows, or import your MAL list.</p><p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="pri filebtn" href="#/search" style="text-decoration:none">Search shows</a><a class="sec filebtn" href="#/stats" style="text-decoration:none">Import from MyAnimeList</a></p></div>`;return}
+  const q=norm(lq);
+  let a=all().filter(x=>(filter==='all'||x.status===filter)&&(!q||norm(x.title+' '+x.en).includes(q)));
+  const pr=x=>x.total?x.ep/x.total:0;
+  const S={s:(p,r)=>(r.score||0)-(p.score||0),m:(p,r)=>(r.mal||0)-(p.mal||0),t:(p,r)=>p.title.localeCompare(r.title),p:(p,r)=>pr(r)-pr(p),u:(p,r)=>(r.u||0)-(p.u||0)};
+  a.sort(S[sort]);
+  if(!a.length){g.innerHTML='<p class="muted" style="grid-column:1/-1">Nothing here.</p>';return}
+  g.innerHTML=a.map(x=>{
+    const done=x.total&&x.ep>=x.total,pct=x.total?Math.min(100,x.ep/x.total*100):0;
+    return `<a class="card" href="#/anime/${esc(x.id)}">${img(x.thumb||x.img,x.title)}
+    <div><h3>${esc(x.title)}</h3><div class="meta">${esc([x.type,x.year,x.total?x.total+' eps':'',x.score?'★ '+x.score:''].filter(Boolean).join(' · '))}</div>
+    <div class="meta">${esc(SL[x.status])} · ep ${esc(x.ep||0)}${x.total?' / '+esc(x.total):''}</div>${x.total?`<div class="prog"><i style="width:${pct}%"></i></div>`:''}</div>
+    ${x.status!=='completed'&&!done?`<button type="button" class="inc" data-inc="${esc(x.id)}" aria-label="Log next episode of ${esc(x.title)}">+1</button>`:'<span></span>'}</a>`}).join('');
+}
+function logEp(id){
+  const x=list[id];if(!x)return;const prev={...x},n={...x};
+  n.ep=(+n.ep||0)+1;if(n.status==='plan'||n.status==='on_hold')n.status='watching';if(!n.start)n.start=today();
+  let m=`${n.title}: episode ${n.ep}${n.total?' of '+n.total:''}`;
+  if(n.total&&n.ep>=n.total){n.ep=n.total;n.status='completed';n.end=n.end||today();m='Finished '+n.title+'!'}
+  save(n);toast(m,()=>save(prev));grid();
+}
+
+/* ---------- search ---------- */
+let sCtl=0;
+function vSearch(q,t){
+  app.innerHTML=`<main class="wrap"><section class="sect"><h2>Search MyAnimeList</h2>
+  <form id="sf" class="tools" style="margin-top:10px"><input id="sq" type="search" placeholder="Title, e.g. Frieren" aria-label="Search titles" value="${esc(q)}" autocomplete="off"><button class="pri" type="submit">Search</button></form></section>
+  <div id="sres"></div></main>`;
+  $('#sf').addEventListener('submit',e=>{e.preventDefault();const v=$('#sq').value.trim();if(v)location.hash='#/search/'+encodeURIComponent(v)});
+  bindAdd($('#sres'));
+  if(!q){$('#sq').focus();showTop(t);return}
+  doSearch(q,t);
+}
+async function doSearch(q,t){
+  const box=$('#sres');box.innerHTML='<p class="status">Searching…</p>';
+  try{
+    const j=await jget('/anime?q='+encodeURIComponent(q)+'&limit=24&sfw=true&order_by=members&sort=desc');if(t!==tok)return;
+    const r=(j.data||[]).map(fromJ);
+    box.innerHTML=r.length?`<div class="poster">${r.map(posterCard).join('')}</div>`:'<p class="status">No results. Try another spelling.</p>';
+  }catch(e){if(t===tok)box.innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
+}
+async function showTop(t){
+  const box=$('#sres');box.innerHTML='<p class="status">Loading this season…</p>';
+  try{const j=await jget('/seasons/now?limit=24&sfw=true');if(t!==tok)return;
+    const r=(j.data||[]).map(fromJ).sort((a,b)=>b.mal-a.mal);
+    box.innerHTML=`<section class="sect"><h3 class="disp" style="font-size:20px">Airing this season</h3><div class="poster">${r.map(posterCard).join('')}</div></section>`;
+  }catch(e){if(t===tok)box.innerHTML=''}
+}
+const metaCache={};
+function posterCard(m,extra=''){
+  metaCache[m.id]=m;const on=list[m.id];
+  return `<div class="pc"><a href="#/anime/${esc(m.id)}" style="text-decoration:none;color:inherit;display:grid;gap:4px">${url(m.img||m.thumb)?`<img src="${esc(m.img||m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(m.title,'ph')}
+  ${m.mal?`<span class="badge">★ ${esc(m.mal.toFixed?m.mal.toFixed(2):m.mal)}</span>`:''}<b>${esc(m.title)}</b>
+  <span class="small muted">${esc([m.type,m.year,m.total?m.total+' eps':''].filter(Boolean).join(' · '))}</span></a>${extra}
+  ${on?`<span class="small muted">${esc(SL[on.status])} ✓</span>`:`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button></div>`}</div>`;
+}
+function bindAdd(el){
+  el.addEventListener('click',e=>{
+    const b=e.target.closest('[data-add]');if(!b)return;
+    const m=metaCache[b.dataset.add];if(!m||list[m.id])return;
+    const it=mergeMeta({id:m.id,status:'plan',ep:0,score:0,start:'',end:'',notes:''},m);save(it);
+    b.parentElement.outerHTML=`<span class="small muted">Plan to watch ✓</span>`;
+    toast('Added '+m.title,()=>remove(m.id));
+  });
+}
+
+/* ---------- anime detail ---------- */
+async function vAnime(id,t){
+  id=/^\d+$/.test(id)?+id:id;
+  const mine=list[id],base=mine||metaCache[id]||{id,title:'Loading…'};
+  app.innerHTML=`<main class="wrap"><div id="hero"></div><div id="minebox"></div>
+  <section class="sect" id="synS" hidden><h2>Synopsis</h2><p class="syn" id="syn"></p></section>
+  <section class="sect" id="castS"><div class="sh"><h2>Characters &amp; voice actors</h2><select id="vaLang" aria-label="Voice actor language" style="width:auto"><option>Japanese</option><option>English</option><option value="any">Any</option></select></div><div id="cast"><p class="status">Loading cast…</p></div></section>
+  <section class="sect" id="recS"><h2>Fans also liked</h2><div id="recRow"><p class="status">Loading…</p></div></section>
+  <p class="small muted" style="padding-block:20px" id="malLink"></p></main>`;
+  $('#vaLang').value=prefs.va;
+  hero(base,null);mineBox(id);bindAdd($('#recRow'));
+  if(typeof id!=='number'){$('#castS').hidden=$('#recS').hidden=true;return}
+  $('#malLink').innerHTML=`<a href="https://myanimelist.net/anime/${id}" target="_blank" rel="noopener">Open on MyAnimeList</a> · Data from MyAnimeList via Jikan.`;
+  let full=null;
+  try{const j=await jget('/anime/'+id+'/full');if(t!==tok)return;full=j.data;const m=fromJ(full);metaCache[id]=m;
+    if(list[id]){save(mergeMeta(list[id],m))}
+    hero(m,full);mineBox(id);
+    if(full.synopsis){$('#syn').textContent=full.synopsis;$('#synS').hidden=false}
+  }catch(e){if(t===tok)$('#hero').insertAdjacentHTML('beforeend',`<p class="status">${esc(errMsg(e))}</p>`)}
+  if(t!==tok)return;
+  let chars=[];
+  const drawCast=(n)=>{
+    const lang=prefs.va;
+    const rows=chars.slice(0,n).map(c=>{
+      const vas=(c.voice_actors||[]).filter(v=>lang==='any'||v.language===lang);const v=vas[0];
+      return `<div class="cm">${url(c.character?.images?.webp?.image_url||c.character?.images?.jpg?.image_url)?`<img src="${esc(url(c.character.images.webp?.image_url||c.character.images.jpg.image_url))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<div class="ph"></div>'}
+      <div><b>${esc(name(c.character?.name))}</b><span class="small muted">${esc(c.role||'')}</span></div>
+      <div class="r">${v?`<b>${esc(name(v.person?.name))}</b><span class="small muted">${esc(v.language)}</span>`:'<span class="small muted">No VA listed</span>'}</div>
+      ${v&&url(v.person?.images?.jpg?.image_url)?`<img src="${esc(url(v.person.images.jpg.image_url))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<div class="ph"></div>'}</div>`}).join('');
+    $('#cast').innerHTML=chars.length?`<div class="cast">${rows}</div>${chars.length>n?`<p><button type="button" class="sec" id="moreCast">Show all ${chars.length} characters</button></p>`:''}`:'<p class="status">No characters listed on MyAnimeList yet.</p>';
+    $('#moreCast')?.addEventListener('click',()=>drawCast(chars.length));
+  };
+  try{const j=await jget('/anime/'+id+'/characters');if(t!==tok)return;
+    chars=(j.data||[]).sort((a,b)=>(a.role==='Main'?0:1)-(b.role==='Main'?0:1)||(b.favorites||0)-(a.favorites||0));
+    drawCast(12);
+    $('#vaLang').addEventListener('change',e=>{prefs.va=e.target.value;store.set('at.prefs',prefs);drawCast(12)});
+  }catch(e){if(t===tok)$('#cast').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
+  if(t!==tok)return;
+  try{const j=await jget('/anime/'+id+'/recommendations');if(t!==tok)return;
+    const r=(j.data||[]).slice(0,16).map(x=>({...fromJ(x.entry),votes:x.votes}));
+    $('#recRow').innerHTML=r.length?`<div class="row">${r.map(m=>posterCard(m,`<span class="small muted">${esc(m.votes)} fans</span>`)).join('')}</div>`:'<p class="status">No recommendations yet.</p>';
+  }catch(e){if(t===tok)$('#recRow').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
+}
+function hero(m,full){
+  const k=[[m.mal?(+m.mal).toFixed(2):'–','MAL score'],[full?.rank?'#'+full.rank:'–','Ranked'],[full?.popularity?'#'+full.popularity:'–','Popularity'],[full?.members?full.members.toLocaleString():'–','Members']];
+  const aired=full?.aired?.string||'';
+  $('#hero').innerHTML=`<div class="hero">${url(m.img)?`<img src="${esc(m.img)}" alt="" referrerpolicy="no-referrer">`:ph(m.title||'?','ph')}
+  <div><h1>${esc(m.title)}</h1>${m.en&&m.en!==m.title?`<div class="alt">${esc(m.en)}</div>`:''}${m.jp?`<div class="alt">${esc(m.jp)}</div>`:''}
+  <div class="alt">${esc([m.type,m.total?m.total+' eps':'',m.airing,m.season&&m.year?m.season[0].toUpperCase()+m.season.slice(1)+' '+m.year:aired,(m.studios||[]).join(', ')].filter(Boolean).join(' · '))}</div>
+  <div class="tags">${(m.genres||[]).map(g=>`<span>${esc(g)}</span>`).join('')}</div></div></div>
+  ${full?`<div class="kv">${k.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}</div>`:''}`;
+}
+function mineBox(id){
+  const x=list[id],box=$('#minebox');if(!box)return;
+  if(!x){box.innerHTML=`<div class="mine"><b>Add to your list</b><div style="display:flex;gap:6px;flex-wrap:wrap">${ST.map(k=>`<button type="button" class="${k==='watching'?'pri':'sec'}" data-st="${k}">${SL[k]}</button>`).join('')}</div></div>`;
+    box.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',()=>{
+      const m=metaCache[id];if(!m)return toast('Still loading, try again in a second.');
+      const st=b.dataset.st;const it=mergeMeta({id,status:st,ep:st==='completed'?m.total||0:0,score:0,start:st==='watching'||st==='completed'?today():'',end:st==='completed'?today():'',notes:''},m);
+      save(it);mineBox(id);toast('Added to '+SL[st],()=>{remove(id);mineBox(id)});
+    }));return}
+  box.innerHTML=`<div class="mine"><div class="two"><label class="f">Status<select id="mSt">${ST.map(k=>`<option value="${k}">${SL[k]}</option>`).join('')}</select></label>
+  <label class="f">My score<select id="mSc"><option value="0">No score</option>${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option value="${n}">${n}</option>`).join('')}</select></label></div>
+  <label class="f">Episodes watched${x.total?' (of '+x.total+')':''}<div class="step"><button type="button" data-s="-1" aria-label="One less">−</button><input id="mEp" type="number" min="0" inputmode="numeric"><button type="button" data-s="1" aria-label="One more">+</button></div></label>
+  <div class="two"><label class="f">Started<input id="mStart" type="date"></label><label class="f">Finished<input id="mEnd" type="date"></label></div>
+  <label class="f">Notes<textarea id="mNotes" rows="2"></textarea></label>
+  <div style="display:flex;justify-content:space-between;align-items:center"><span class="small muted">Changes save automatically.</span><button type="button" class="danger" id="mDel">Remove</button></div></div>`;
+  $('#mSt').value=x.status;$('#mSc').value=x.score||0;$('#mEp').value=x.ep||0;$('#mStart').value=x.start||'';$('#mEnd').value=x.end||'';$('#mNotes').value=x.notes||'';
+  const upd=()=>{const n={...list[id],status:$('#mSt').value,score:+$('#mSc').value,ep:Math.max(0,+$('#mEp').value||0),start:$('#mStart').value,end:$('#mEnd').value,notes:$('#mNotes').value};
+    if(n.total&&n.ep>n.total)n.ep=n.total;
+    if(n.status==='completed'&&list[id].status!=='completed'){if(n.total)n.ep=n.total;if(!n.end)n.end=today()}
+    if(n.total&&n.ep>=n.total&&n.status==='watching'){n.status='completed';n.end=n.end||today();toast('Finished '+n.title+'!')}
+    if(n.ep>0&&!n.start)n.start=today();
+    save(n);$('#mSt').value=n.status;$('#mEp').value=n.ep;$('#mEnd').value=n.end||'';$('#mStart').value=n.start||''};
+  ['mSt','mSc','mEp','mStart','mEnd'].forEach(i=>$('#'+i).addEventListener('change',upd));
+  $('#mNotes').addEventListener('input',()=>{list[id].notes=$('#mNotes').value;persist()});
+  box.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{$('#mEp').value=Math.max(0,(+$('#mEp').value||0)+ +b.dataset.s);upd()}));
+  let arm=false;$('#mDel').addEventListener('click',()=>{if(!arm){arm=true;$('#mDel').textContent='Tap again to remove';return}const prev=list[id];remove(id);mineBox(id);toast('Removed '+prev.title,()=>{save(prev);mineBox(id)})});
+}
+
+/* ---------- discover ---------- */
+function affinity(){
+  const r=all().filter(x=>x.score>0&&x.genres?.length);if(r.length<3)return null;
+  const mean=r.reduce((s,x)=>s+x.score,0)/r.length,g={};
+  for(const x of r)for(const k of x.genres){g[k]??={s:0,n:0};g[k].s+=x.score-mean;g[k].n++}
+  return g;
+}
+function fitOf(x,g){if(!g||!x.genres?.length)return null;const v=x.genres.map(k=>g[k]?g[k].s/Math.sqrt(g[k].n+1):0);return v.reduce((a,b)=>a+b,0)/Math.sqrt(v.length)}
+const fitLab=f=>f==null?'':f>0.8?'Strong fit':f>0.1?'Good fit':f>-0.5?'Maybe':'Long shot';
+function vDiscover(t){
+  const seeds=all().filter(x=>x.score>=7&&typeof x.id==='number').sort((a,b)=>b.score-a.score||(b.u||0)-(a.u||0));
+  const g=affinity();
+  const plan=all().filter(x=>x.status==='plan').map(x=>({x,f:fitOf(x,g)})).sort((a,b)=>(b.f??-99)-(a.f??-99)||(b.x.mal||0)-(a.x.mal||0));
+  const fy=store.get('at.foryou',null);
+  app.innerHTML=`<main class="wrap">
+  <section class="sect"><div class="sh"><h2>For you</h2>${seeds.length?`<button type="button" class="sec" id="fyBtn">${fy?'Refresh':'Get picks'}</button>`:''}</div>
+  <p class="small muted" style="margin:0">${seeds.length?'From MyAnimeList fans\' recommendations for the shows you rated 7 or higher.':'Score a few shows 7 or higher to get picks here.'}</p><div id="fy"></div></section>
+  <section class="sect"><h2>This season, for your taste</h2><p class="small muted" style="margin:0">Currently airing shows not on your list${g?', ranked by how well their genres match what you score highly':', by MAL score'}.</p><div id="season"><p class="status">Loading…</p></div></section>
+  <section class="sect"><h2>Up next from your plan</h2><p class="small muted" style="margin:0">Your Plan to watch list${g?', ranked by fit to your taste':''}.</p>
+  <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(x.title)}</b><div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'MAL '+x.mal:''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
+  <div style="height:20px"></div></main>`;
+  const el=app.querySelector('main');bindAdd(el);
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-hide]');if(!b)return;const m=metaCache[b.dataset.hide];hidden[b.dataset.hide]=m?.title||1;store.set('at.hidden',hidden);b.closest('.pc').remove();toast('Hidden '+(m?.title||''))});
+  if(fy)drawFy(fy.items);
+  $('#fyBtn')?.addEventListener('click',()=>buildFy(seeds.slice(0,6),t));
+  if(!fy&&seeds.length)buildFy(seeds.slice(0,6),t);
+  season(g,t);
+}
+function drawFy(items){
+  const box=$('#fy');if(!box)return;
+  const r=items.filter(m=>!list[m.id]&&!hidden[m.id]);
+  box.innerHTML=r.length?`<div class="poster">${r.slice(0,18).map(m=>posterCard(m,`<span class="why">Because you liked ${esc(m.because.slice(0,2).join(' and '))}</span><button type="button" class="muted small" data-hide="${esc(m.id)}" style="min-height:32px;padding:0">Not interested</button>`)).join('')}</div>`:'<p class="status">No new picks. Rate more shows or tap Refresh.</p>';
+}
+async function buildFy(seeds,t){
+  const box=$('#fy');box.innerHTML='<p class="status">Asking MyAnimeList fans…</p>';
+  const agg={};let n=0;
+  for(const s of seeds){
+    try{const j=await jget('/anime/'+s.id+'/recommendations');
+      for(const x of (j.data||[]).slice(0,20)){const m=fromJ(x.entry);if(list[m.id]||hidden[m.id])continue;
+        const a=agg[m.id]??={...m,pts:0,because:[]};a.pts+=Math.log2(1+x.votes)*(s.score-5);if(!a.because.includes(s.title))a.because.push(s.title)}
+    }catch{}
+    if(t===tok&&$('#fy'))box.innerHTML=`<p class="status">Asking MyAnimeList fans… ${++n} of ${seeds.length}</p>`;
+  }
+  const items=Object.values(agg).sort((a,b)=>b.pts-a.pts).slice(0,30);
+  store.set('at.foryou',{at:Date.now(),items});
+  if(t===tok){drawFy(items);const fb=$('#fyBtn');if(fb)fb.textContent='Refresh'}
+}
+async function season(g,t){
+  try{const j=await jget('/seasons/now?limit=25&sfw=true');if(t!==tok)return;
+    const r=(j.data||[]).map(fromJ).filter(m=>!list[m.id]&&!hidden[m.id]).map(m=>({m,f:fitOf(m,g)})).sort((a,b)=>g?(b.f-a.f)||(b.m.mal-a.m.mal):b.m.mal-a.m.mal);
+    $('#season').innerHTML=`<div class="row">${r.map(({m,f})=>posterCard(m,f!=null?`<span class="fit" style="justify-self:start">${fitLab(f)}</span>`:'')).join('')}</div>`;
+  }catch(e){if(t===tok)$('#season').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
+}
+
+/* ---------- stats & data ---------- */
+const bars=(rows,max,fmt=n=>n)=>rows.map(([l,n])=>`<div class="brow"><span>${esc(l)}</span><div class="t"><i style="width:${max?n/max*100:0}%"></i></div><span class="n">${esc(fmt(n))}</span></div>`).join('');
+function vStats(){
+  const a=all(),eps=a.reduce((s,x)=>s+(+x.ep||0),0),sc=a.filter(x=>x.score>0);
+  const sr=ST.map(k=>[SL[k],a.filter(x=>x.status===k).length]);
+  const g={};for(const x of sc)for(const k of x.genres||[]){g[k]??={sum:0,n:0};g[k].sum+=x.score;g[k].n++}
+  const gr=Object.entries(g).filter(([,v])=>v.n>=2).map(([k,v])=>[k+' ('+v.n+')',v.sum/v.n]).sort((p,r)=>r[1]-p[1]).slice(0,10);
+  const hs=[10,9,8,7,6,5,4,3,2,1].map(n=>[String(n),sc.filter(x=>x.score===n).length]);
+  const missing=a.filter(x=>typeof x.id==='number'&&!x.img).length;
+  app.innerHTML=`<main class="wrap">
+  <section class="sect"><h2>Your numbers</h2><div class="big">${[[a.length,'shows on your list'],[a.filter(x=>x.status==='completed').length,'completed'],[eps.toLocaleString(),'episodes watched'],[(eps*24/1440).toFixed(1),'days watching (≈24 min/ep)'],[sc.length?(sc.reduce((s,x)=>s+x.score,0)/sc.length).toFixed(2):'–','mean score']].map(([b,t])=>`<div><b>${esc(b)}</b>${esc(t)}</div>`).join('')}</div></section>
+  <section class="sect"><h3 class="disp" style="font-size:20px">By status</h3><div class="bars">${bars(sr,Math.max(...sr.map(r=>r[1]),1))}</div></section>
+  <section class="sect"><h3 class="disp" style="font-size:20px">Genres you score highest</h3><div class="bars">${gr.length?bars(gr,10,n=>n.toFixed(1)):'<p class="muted">Score a few more shows to see this.</p>'}</div>${gr.length?'<p class="small muted">Average score per genre or theme, where you scored at least two shows.</p>':''}</section>
+  <section class="sect"><h3 class="disp" style="font-size:20px">Score spread</h3><div class="bars">${sc.length?bars(hs,Math.max(...hs.map(r=>r[1]),1)):'<p class="muted">No scores yet.</p>'}</div></section>
+  <section class="sect" style="padding-bottom:30px"><h2>Import and backup</h2>
+  <p class="muted" style="margin:0">Your list lives on this device. Import your MyAnimeList export once, and export a backup now and then.</p>
+  <div class="drow"><label class="pri filebtn">Import MAL list or backup<input type="file" id="file" accept=".xml,.json,text/xml,application/json" hidden></label>
+  <button type="button" class="sec" id="exp">Export backup</button>${missing?`<button type="button" class="sec" id="enr">Load covers and details (${missing})</button>`:''}
+  ${Object.keys(hidden).length?`<button type="button" class="sec" id="unh">Show hidden picks (${Object.keys(hidden).length})</button>`:''}</div>
+  <p class="small muted" id="dmsg"></p>
+  <details><summary class="small">How to get your MyAnimeList export</summary><ol class="small muted"><li>On myanimelist.net, open your profile menu → <b>Export lists</b>.</li><li>Choose <b>Anime list</b> and export. MAL gives you a .xml.gz file.</li><li>Unzip it (most Android file managers can) to get the .xml file, then import it here.</li></ol></details>
+  <p style="margin-top:24px"><button type="button" class="danger" id="wipe">Delete everything on this device</button></p></section></main>`;
+  $('#file').addEventListener('change',importFile);
+  $('#exp').addEventListener('click',()=>{const b=new Blob([JSON.stringify({app:'anime-tracker',exported:today(),items:all(),hidden},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='anime-list-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('#dmsg').textContent='Backup downloaded.'});
+  $('#enr')?.addEventListener('click',()=>{enrich();$('#enr').remove()});
+  $('#unh')?.addEventListener('click',()=>{hidden={};store.set('at.hidden',hidden);vStats()});
+  let arm=false;$('#wipe').addEventListener('click',()=>{if(!arm){arm=true;$('#wipe').textContent='Tap again to delete your whole list (export a backup first)';return}list={};hidden={};persist();store.set('at.hidden',hidden);localStorage.removeItem('at.foryou');vStats();header()});
+}
+const MALST={'watching':'watching','completed':'completed','on-hold':'on_hold','dropped':'dropped','plan to watch':'plan','1':'watching','2':'completed','3':'on_hold','4':'dropped','6':'plan'};
+async function importFile(e){
+  const f=e.target.files[0];e.target.value='';if(!f)return;const msg=t=>{const m=$('#dmsg');if(m)m.textContent=t};
+  if(/\.gz$/i.test(f.name))return msg('That file is still zipped. Unzip it first, then import the .xml inside.');
+  let items=[];
+  try{const txt=await f.text();
+    if(/^\s*[\[{]/.test(txt)){const v=JSON.parse(txt);items=(Array.isArray(v)?v:v.items||[]).filter(x=>x&&x.title&&x.id!=null);if(v.hidden&&typeof v.hidden==='object'){Object.assign(hidden,v.hidden);store.set('at.hidden',hidden)}}
+    else{const d=new DOMParser().parseFromString(txt,'text/xml');const g=(n,t)=>(n.getElementsByTagName(t)[0]?.textContent||'').trim();
+      const dt=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!s.startsWith('0000')?s.replace(/-00/g,'-01'):'';
+      items=[...d.getElementsByTagName('anime')].map(n=>({id:+g(n,'series_animedb_id'),title:g(n,'series_title'),type:g(n,'series_type'),total:+g(n,'series_episodes')||0,ep:+g(n,'my_watched_episodes')||0,score:+g(n,'my_score')||0,status:MALST[g(n,'my_status').toLowerCase()]||'plan',start:dt(g(n,'my_start_date')),end:dt(g(n,'my_finish_date')),notes:g(n,'my_comments'),genres:[],img:''})).filter(x=>x.id&&x.title)}
+  }catch{return msg('Could not read that file. Use the .xml from MyAnimeList or a backup from this app.')}
+  if(!items.length)return msg('No anime found in that file.');
+  const now=Date.now();
+  items.forEach((x,i)=>{if(!ST.includes(x.status))x.status='plan';x.score=Math.max(0,Math.min(10,+x.score||0));const ex=list[x.id];list[x.id]={...(ex||{}),...x,img:x.img||ex?.img||'',thumb:x.thumb||ex?.thumb||'',genres:x.genres?.length?x.genres:(ex?.genres||[]),u:x.u||now-i}});
+  persist();header();localStorage.removeItem('at.foryou');
+  msg(`Imported ${items.length} shows. Loading covers and details from MyAnimeList in the background.`);
+  enrich();
+}
+
+/* ---------- background enrichment: covers, genres, studios ---------- */
+let enriching=false;
+async function enrich(){
+  if(enriching)return;enriching=true;
+  const todo=()=>all().filter(x=>typeof x.id==='number'&&!x.img&&!x.noData);
+  const total=todo().length;let done=0;const bn=$('#banner');
+  while(true){
+    const x=todo()[0];if(!x)break;
+    if(!navigator.onLine){bn.textContent='Offline. Covers will finish loading when you reconnect.';bn.hidden=false;await sleep(5000);continue}
+    while(fg>0)await sleep(400);
+    bn.textContent=`Loading covers and details… ${done} of ${total}`;bn.hidden=false;
+    try{const j=await jget('/anime/'+x.id,true);if(list[x.id]){list[x.id]=mergeMeta(list[x.id],fromJ(j.data));persist()}}
+    catch(e){if(e.message==='not found'&&list[x.id]){list[x.id].noData=1;persist()}else await sleep(5000)}
+    done++;
+    if(done%10===0&&(location.hash||'#/list').startsWith('#/list'))grid();
+  }
+  bn.hidden=true;enriching=false;if((location.hash||'#/list').startsWith('#/list'))grid();
+}
+
+/* ---------- start ---------- */
+route();
+if(all().some(x=>typeof x.id==='number'&&!x.img&&!x.noData))enrich();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{navigator.storage?.persist?.()}catch{}
+}
+</script>
+</body>
+</html>
