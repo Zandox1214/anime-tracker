@@ -127,6 +127,19 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
 .fonts b{font-size:20px;font-weight:400;line-height:1.1}
 .fonts span{font-size:13px;color:var(--mute);font-weight:500}
 .seg{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.air-box{margin-top:10px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
+.air-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.air-st{font-weight:700;font-size:14px;border-radius:999px;padding:4px 12px;background:var(--field)}
+.air-RELEASING{background:var(--red);color:var(--on)}
+.air-NOT_YET_RELEASED{background:var(--pink);color:var(--red)}
+.air-next{font-size:14px}
+.air-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:10px;margin-top:10px}
+.air-facts span{display:block;font-size:12px;color:var(--mute)}
+.air-facts b{font-size:16px}
+.air-sched{margin-top:10px}
+.air-sched summary{cursor:pointer;font-weight:700;font-size:14px;min-height:32px;display:flex;align-items:center}
+.air-sched ol{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.air-sched li{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:8px;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
 .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;z-index:20;max-width:calc(100vw - 24px);box-shadow:0 6px 24px rgb(0 0 0 / .25)}
 .toast button{color:var(--bg);text-decoration:underline}
 </style>
@@ -363,7 +376,7 @@ async function vAnime(id,t){
   if(typeof id!=='number'&&!/^al\d+$/.test(id)){$('#castS').hidden=$('#recS').hidden=true;return}
   let full=null,chars=[];
   try{
-    const j=await gql(`query($id:Int,$idMal:Int){Media(id:$id,idMal:$idMal,type:ANIME){${F} siteUrl description(asHtml:false) rankings{rank type allTime context}
+    const j=await gql(`query($id:Int,$idMal:Int){Media(id:$id,idMal:$idMal,type:ANIME){${F} siteUrl description(asHtml:false) duration startDate{year month day} endDate{year month day} nextAiringEpisode{episode airingAt timeUntilAiring} airingSchedule(notYetAired:true,perPage:50){nodes{episode airingAt}} rankings{rank type allTime context}
       characters(sort:[ROLE,RELEVANCE,ID],perPage:50){edges{role node{name{full} image{medium}} ja:voiceActors(language:JAPANESE){name{full} image{medium}} en:voiceActors(language:ENGLISH){name{full} image{medium}}}}
       recommendations(sort:RATING_DESC,perPage:16){nodes{rating mediaRecommendation{${F}}}}}}`,byId(id));
     if(t!==tok)return;full=j.Media;
@@ -393,6 +406,33 @@ async function vAnime(id,t){
   const r=(full.recommendations?.nodes||[]).filter(x=>x.mediaRecommendation&&!x.mediaRecommendation.isAdult&&x.rating>0).map(x=>({...fromA(x.mediaRecommendation),votes:x.rating}));
   $('#recRow').innerHTML=r.length?`<div class="row">${r.map(m=>posterCard(m,`<span class="small muted">${esc(m.votes)} fans</span>`)).join('')}</div>`:'<p class="status">No recommendations yet.</p>';
 }
+/* ---------- airing panel on the show page ---------- */
+const fmtD=d=>d?.year?new Date(d.year,(d.month||1)-1,d.day||1).toLocaleDateString(undefined,{year:'numeric',month:d.month?'short':undefined,day:d.day?'numeric':undefined}):'';
+const fmtWhen=ts=>new Date(ts*1000).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+const left=ts=>{let s=Math.max(0,ts-Date.now()/1000);const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`};
+function airBox(f){
+  const st=f.status,tot=f.episodes||0,next=f.nextAiringEpisode,sched=(f.airingSchedule?.nodes||[]).filter(n=>n.airingAt*1000>Date.now());
+  const label={FINISHED:'Finished airing',RELEASING:'Airing now',NOT_YET_RELEASED:'Not yet aired',CANCELLED:'Cancelled',HIATUS:'On hiatus'}[st]||'Unknown';
+  const out=st==='FINISHED'?tot:next?next.episode-1:null;
+  const range=[fmtD(f.startDate),st==='FINISHED'||st==='CANCELLED'?fmtD(f.endDate):st==='RELEASING'?'now':''].filter(Boolean).join(' – ');
+  const facts=[
+    ['Episodes',tot?tot+(f.duration?` × ${f.duration} min`:''):(st==='RELEASING'?'Not announced':'TBA')],
+    st==='RELEASING'?['Out so far',out!=null?String(out):'–']:null,
+    st==='RELEASING'?['Left to air',tot&&out!=null?String(Math.max(0,tot-out)):'Unknown']:null,
+    [st==='NOT_YET_RELEASED'?'Starts':'Aired',range||(st==='NOT_YET_RELEASED'?'Date TBA':'–')]
+  ].filter(Boolean);
+  const pct=st==='RELEASING'&&tot&&out!=null?Math.min(100,out/tot*100):st==='FINISHED'?100:0;
+  const upcoming=sched.slice(0,st==='NOT_YET_RELEASED'?3:13);
+  return `<div class="air-box"><div class="air-top"><span class="air-st air-${esc(st||'')}">${esc(label)}</span>
+    ${next?`<span class="air-next">Ep ${esc(next.episode)} in <b data-at="${+next.airingAt}">${esc(left(next.airingAt))}</b> · ${esc(fmtWhen(next.airingAt))}</span>`:''}</div>
+    <div class="air-facts">${facts.map(([a,b])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>
+    ${pct&&st==='RELEASING'?`<div class="prog" style="margin-top:10px"><i style="width:${pct}%"></i></div>`:''}
+    ${upcoming.length>1||(upcoming.length&&st==='NOT_YET_RELEASED')?`<details class="air-sched"${st==='RELEASING'?' open':''}><summary>Upcoming episodes${sched.length>upcoming.length?` (next ${upcoming.length} of ${sched.length})`:''}</summary><ol>${upcoming.map(n=>`<li><b>Ep ${esc(n.episode)}</b><span>${esc(fmtWhen(n.airingAt))}</span><span class="muted">${esc(left(n.airingAt))}</span></li>`).join('')}</ol></details>`:''}
+  </div>`;
+}
+let airTimer=0;
+function startAirTick(){clearInterval(airTimer);airTimer=setInterval(()=>{const els=document.querySelectorAll('[data-at]');if(!els.length)return clearInterval(airTimer);els.forEach(e=>e.textContent=left(+e.dataset.at))},30000)}
+
 function hero(m,full){
   const rk=(full?.rankings||[]).find(x=>x.allTime&&x.type==='RATED'),pk=(full?.rankings||[]).find(x=>x.allTime&&x.type==='POPULAR');
   const k=[[m.mal?(+m.mal).toFixed(1):'–','Average score'],[rk?'#'+rk.rank:'–','Top rated'],[pk?'#'+pk.rank:'–','Most popular'],[full?.popularity?full.popularity.toLocaleString():'–','Members']];
@@ -401,7 +441,8 @@ function hero(m,full){
   <div><h1>${esc(m.title)}</h1>${m.en&&m.en!==m.title?`<div class="alt">${esc(m.en)}</div>`:''}${m.jp?`<div class="alt">${esc(m.jp)}</div>`:''}
   <div class="alt">${esc([m.type,m.total?m.total+' eps':'',m.airing,m.season&&m.year?m.season[0].toUpperCase()+m.season.slice(1)+' '+m.year:aired,(m.studios||[]).join(', ')].filter(Boolean).join(' · '))}</div>
   <div class="tags">${(m.genres||[]).map(g=>`<span>${esc(g)}</span>`).join('')}</div></div></div>
-  ${full?`<div class="kv">${k.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}</div>`:''}`;
+  ${full?`<div class="kv">${k.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}</div>`+airBox(full):''}`;
+  startAirTick();
 }
 function mineBox(id){
   const x=list[id],box=$('#minebox');if(!box)return;
