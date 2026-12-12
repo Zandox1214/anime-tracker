@@ -30,6 +30,7 @@ input,select,textarea{font-size:16px;background:var(--field);border:1px solid va
 header{background:var(--red);color:var(--on);padding-top:env(safe-area-inset-top)}
 .top{display:flex;align-items:center;gap:12px;padding-block:16px}
 .top h1{font-size:clamp(28px,6vw,40px);flex:1}
+.top .logo{width:clamp(36px,8vw,46px);height:clamp(36px,8vw,46px);flex:none}
 .top button{background:var(--on);color:var(--red)}
 .top .gear{background:transparent;color:var(--on);padding:0 10px;font-size:22px}
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:18px}
@@ -146,7 +147,7 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
 </head>
 <body>
 <header>
-  <div class="wrap top"><h1>Anime tracker</h1><button type="button" id="hdrAdd">+ Add</button><button type="button" class="gear" id="hdrSet" aria-label="Appearance settings">⚙</button></div>
+  <div class="wrap top"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="12" fill="var(--on)"/><path d="M17 8.5l7 7 7-7" stroke="var(--red)" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="8.5" y="16" width="31" height="23" rx="5.5" fill="var(--red)"/><path d="M21 21.8v10.4l8.6-5.2z" fill="var(--on)"/></svg><h1>Anime tracker</h1><button type="button" id="hdrAdd">+ Add</button><button type="button" class="gear" id="hdrSet" aria-label="Appearance settings">⚙</button></div>
   <div class="wrap figs" id="figs">
     <div><b id="fWatch">0</b><span>watching now</span></div>
     <div><b id="fEps">0</b><span>episodes watched</span></div>
