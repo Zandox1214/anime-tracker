@@ -285,13 +285,13 @@ async function doSearch(q,t){
   try{
     const j=await gql(`query($q:String){Page(perPage:24){media(search:$q,type:ANIME,isAdult:false,sort:[SEARCH_MATCH,POPULARITY_DESC]){${F}}}}`,{q});if(t!==tok)return;
     const r=(j.Page?.media||[]).map(fromA);
-    box.innerHTML=r.length?`<div class="poster">${r.map(posterCard).join('')}</div>`:'<p class="status">No results. Try another spelling.</p>';
+    box.innerHTML=r.length?`<div class="poster">${r.map(m=>posterCard(m)).join('')}</div>`:'<p class="status">No results. Try another spelling.</p>';
   }catch(e){if(t===tok)box.innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
 }
 async function showTop(t){
   const box=$('#sres');box.innerHTML='<p class="status">Loading this season…</p>';
   try{const r=await airing();if(t!==tok)return;r.sort((a,b)=>b.mal-a.mal);
-    box.innerHTML=`<section class="sect"><h3 class="disp" style="font-size:20px">Airing this season</h3><div class="poster">${r.map(posterCard).join('')}</div></section>`;
+    box.innerHTML=`<section class="sect"><h3 class="disp" style="font-size:20px">Airing this season</h3><div class="poster">${r.map(m=>posterCard(m)).join('')}</div></section>`;
   }catch(e){if(t===tok)box.innerHTML=''}
 }
 const metaCache={};

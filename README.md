@@ -1,6 +1,6 @@
 # Anime tracker
 
-A personal anime tracker that uses AniList data (the free AniList API), with a one-time MyAnimeList list import. It has covers, characters and voice actors, recommendations, and a one-time import of your MAL list. Your list is saved on the device you use it on.
+A personal anime tracker that uses AniList data (the free AniList API). It has covers, characters and voice actors, recommendations, and a one-time import of your MyAnimeList list (shows are matched by their MAL ID). Your list is saved on the device you use it on.
 
 ## Put it on GitHub Pages
 
