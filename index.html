@@ -44,6 +44,7 @@ header{background:var(--red);color:var(--on);padding-top:env(safe-area-inset-top
 .bar{display:flex;gap:8px;flex-wrap:wrap;padding-block:14px 6px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
 .chip{flex:none;background:var(--field);border:1px solid var(--line);border-radius:999px;font-weight:500;padding:0 14px}
+a.chip{color:var(--ink)}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%}
 .tools select{width:auto}
@@ -495,7 +496,7 @@ async function vSeason(y,s,t){
   const years=[];for(let i=c.y+1;i>=1970;i--)years.push(i);
   const quick=[[last,'Last season'],[c,'This season'],[nx,'Next season']];
   app.innerHTML=`<main class="wrap"><section class="sect" style="padding-top:14px">
-    <div class="chips">${quick.map(([q,l])=>`<a class="chip" style="display:inline-grid;place-items:center;text-decoration:none;color:inherit" aria-pressed="${q.y===y&&q.s===s}" href="#/season/${q.y}/${q.s}">${l}</a>`).join('')}</div>
+    <div class="chips">${quick.map(([q,l])=>`<a class="chip" style="display:inline-grid;place-items:center;text-decoration:none" aria-pressed="${q.y===y&&q.s===s}" href="#/season/${q.y}/${q.s}">${l}</a>`).join('')}</div>
     <div class="snav"><button type="button" id="sPrev" aria-label="${SN[prev.s]} ${prev.y}">‹</button><h2>${SN[s]} ${y}</h2><button type="button" id="sNext" aria-label="${SN[next.s]} ${next.y}">›</button></div>
     <div class="spick"><select id="sS" aria-label="Season">${SEAS.map(x=>`<option value="${x}">${SN[x]}</option>`).join('')}</select><select id="sY" aria-label="Year">${years.map(v=>`<option>${v}</option>`).join('')}</select></div>
     <div class="chips" id="sF" style="margin-top:10px">${Object.entries(FMTS).map(([k,l])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${sFmt===k}">${l}</button>`).join('')}</div>
