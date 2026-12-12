@@ -12,30 +12,31 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121014);--ink:light-dark(#17141c,#f4eef2);--mute:light-dark(#6d6571,#a89fa8);--line:light-dark(#ece6ea,#2c252e);--red:light-dark(#e3263a,#f2384b);--pink:light-dark(#fff0f1,#2a161b);--card:light-dark(#fff,#1a161c);--field:light-dark(#f7f3f5,#221c24)}
+:root{color-scheme:light dark;--fd:'Dela Gothic One';--fb:'Zen Kaku Gothic New';--on:#fff;--bg:light-dark(#fff,#121014);--ink:light-dark(#17141c,#f4eef2);--mute:light-dark(#6d6571,#a89fa8);--line:light-dark(#ece6ea,#2c252e);--red:light-dark(#e3263a,#f2384b);--pink:color-mix(in srgb,var(--red) 13%,var(--bg));--card:light-dark(#fff,#1a161c);--field:light-dark(#f7f3f5,#221c24)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
-h1,h2,h3,.disp{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-weight:400;line-height:1.1;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--fb),system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+h1,h2,h3,.disp{font-family:var(--fd),var(--fb),sans-serif;font-weight:var(--fdw,400);line-height:1.1;margin:0}
 a{color:var(--red)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px;padding:0 16px;font-weight:700}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 input,select,textarea{font-size:16px;background:var(--field);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px;width:100%}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
-.pri{background:var(--red);color:#fff}.sec{background:var(--pink);color:var(--red)}
+.pri{background:var(--red);color:var(--on)}.sec{background:var(--pink);color:var(--red)}
 .muted{color:var(--mute)}.small{font-size:13px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-header{background:var(--red);color:#fff;padding-top:env(safe-area-inset-top)}
+header{background:var(--red);color:var(--on);padding-top:env(safe-area-inset-top)}
 .top{display:flex;align-items:center;gap:12px;padding-block:16px}
 .top h1{font-size:clamp(28px,6vw,40px);flex:1}
-.top button{background:#fff;color:#c01628}
+.top button{background:var(--on);color:var(--red)}
+.top .gear{background:transparent;color:var(--on);padding:0 10px;font-size:22px}
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:18px}
-.figs b{display:block;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:clamp(24px,6vw,36px);line-height:1.1}
+.figs b{display:block;font-family:var(--fd),sans-serif;font-weight:400;font-size:clamp(24px,6vw,36px);line-height:1.1}
 .figs span{font-size:14px;opacity:.9}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
-.tabbar a{display:grid;place-items:center;gap:0;padding:8px 0 6px;text-decoration:none;color:var(--mute);font-size:13px;font-weight:700;min-height:56px}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar a{display:grid;place-items:center;gap:0;padding:8px 0 6px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:700;min-height:56px}
 .tabbar a svg{width:24px;height:24px}
 .tabbar a[aria-current=page]{color:var(--red)}
 .banner{background:var(--pink);color:var(--red);font-size:14px;font-weight:700;padding:8px 16px;text-align:center}
@@ -48,8 +49,8 @@ header{background:var(--red);color:#fff;padding-top:env(safe-area-inset-top)}
 .tools select{width:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;padding-block:8px 24px}
 .card{display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;text-decoration:none;color:inherit}
-.cov{width:68px;aspect-ratio:225/320;border-radius:10px;object-fit:cover;background:var(--field);display:grid;place-items:center;color:#fff;font:400 28px "Dela Gothic One",sans-serif;overflow:hidden}
-.card h3{font:700 16px/1.25 "Zen Kaku Gothic New",sans-serif;margin:0 0 2px;overflow-wrap:anywhere}
+.cov{width:68px;aspect-ratio:225/320;border-radius:10px;object-fit:cover;background:var(--field);display:grid;place-items:center;color:#fff;font:400 28px var(--fd),sans-serif;overflow:hidden}
+.card h3{font:700 16px/1.25 var(--fb),sans-serif;margin:0 0 2px;overflow-wrap:anywhere}
 .meta{font-size:13px;color:var(--mute)}
 .prog{height:6px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--red)}
@@ -78,7 +79,7 @@ header{background:var(--red);color:#fff;padding-top:env(safe-area-inset-top)}
 .alt{color:var(--mute);font-size:14px;margin-top:4px}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));gap:8px;margin-top:12px}
 .kv div{background:var(--pink);border-radius:12px;padding:8px 10px}
-.kv b{display:block;font:400 20px/1.1 "Dela Gothic One",sans-serif;color:var(--red)}
+.kv b{display:block;font:400 20px/1.1 var(--fd),sans-serif;color:var(--red)}
 .kv span{font-size:12px;color:var(--mute)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .tags span{background:var(--field);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px}
@@ -103,19 +104,35 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
 .brow .n{text-align:end;font-weight:700}
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px;margin-top:12px}
 .big div{background:var(--pink);border-radius:14px;padding:14px}
-.big b{display:block;font:400 28px/1.1 "Dela Gothic One",sans-serif;color:var(--red)}
+.big b{display:block;font:400 28px/1.1 var(--fd),sans-serif;color:var(--red)}
 .drow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .filebtn{display:inline-grid;place-items:center;min-height:44px;padding:0 16px;border-radius:12px;font-weight:700;cursor:pointer}
 .qrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center;text-decoration:none;color:inherit}
 .qrow img,.qrow .ph{width:44px;height:62px;border-radius:6px;object-fit:cover;background:var(--field)}
 .fit{font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--pink);color:var(--red);white-space:nowrap}
+.snav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-top:10px}
+.snav button{background:var(--pink);color:var(--red);font-size:22px;padding:0}
+.snav h2{text-align:center;font-size:clamp(22px,5vw,30px)}
+.spick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+.pc .air{font-size:12px;font-weight:700;color:var(--red)}
+.sw{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.sw button{width:44px;height:44px;border-radius:50%;padding:0;border:3px solid transparent}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.sw label{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2px dashed var(--mute);cursor:pointer;overflow:hidden;position:relative}
+.sw input[type=color]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px;margin-top:10px}
+.fonts button{background:var(--field);border:2px solid var(--line);border-radius:14px;padding:12px;text-align:start;display:grid;gap:2px;min-height:72px}
+.fonts button[aria-pressed=true]{border-color:var(--red)}
+.fonts b{font-size:20px;font-weight:400;line-height:1.1}
+.fonts span{font-size:13px;color:var(--mute);font-weight:500}
+.seg{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;z-index:20;max-width:calc(100vw - 24px);box-shadow:0 6px 24px rgb(0 0 0 / .25)}
 .toast button{color:var(--bg);text-decoration:underline}
 </style>
 </head>
 <body>
 <header>
-  <div class="wrap top"><h1>Anime tracker</h1><button type="button" id="hdrAdd">+ Add</button></div>
+  <div class="wrap top"><h1>Anime tracker</h1><button type="button" id="hdrAdd">+ Add</button><button type="button" class="gear" id="hdrSet" aria-label="Appearance settings">⚙</button></div>
   <div class="wrap figs" id="figs">
     <div><b id="fWatch">0</b><span>watching now</span></div>
     <div><b id="fEps">0</b><span>episodes watched</span></div>
@@ -128,6 +145,7 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
 <nav class="tabbar" aria-label="Main">
   <a href="#/list" data-r="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>My list</a>
   <a href="#/search" data-r="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</a>
+  <a href="#/season" data-r="season"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Seasons</a>
   <a href="#/discover" data-r="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Discover</a>
   <a href="#/stats" data-r="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</a>
 </nav>
@@ -148,7 +166,7 @@ const ST=['watching','plan','completed','on_hold','dropped'];
 const SL={watching:'Watching',plan:'Plan to watch',completed:'Completed',on_hold:'On hold',dropped:'Dropped'};
 const name=n=>{n=String(n||'');const p=n.split(', ');return p.length===2?p[1]+' '+p[0]:n};
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
-const ph=(t,cls='cov')=>`<div class="${cls} ph" style="background:linear-gradient(160deg,hsl(${hue(t)} 70% 52%),hsl(${(hue(t)+40)%360} 70% 34%));display:grid;place-items:center;color:#fff;font:400 24px 'Dela Gothic One',sans-serif" aria-hidden="true">${esc((String(t).match(/[A-Za-z0-9]/)||['?'])[0].toUpperCase())}</div>`;
+const ph=(t,cls='cov')=>`<div class="${cls} ph" style="background:linear-gradient(160deg,hsl(${hue(t)} 70% 52%),hsl(${(hue(t)+40)%360} 70% 34%));display:grid;place-items:center;color:#fff;font:400 24px var(--fd),sans-serif" aria-hidden="true">${esc((String(t).match(/[A-Za-z0-9]/)||['?'])[0].toUpperCase())}</div>`;
 const img=(src,t,cls='cov')=>url(src)?`<img class="${cls}" src="${esc(url(src))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(t,cls);
 
 /* ---------- storage ---------- */
@@ -214,14 +232,17 @@ function header(){
   const sc=a.filter(x=>x.score>0);$('#fMean').textContent=sc.length?(sc.reduce((s,x)=>s+x.score,0)/sc.length).toFixed(2):'–';
 }
 $('#hdrAdd').addEventListener('click',()=>location.hash='#/search');
+$('#hdrSet').addEventListener('click',()=>location.hash='#/settings');
 let tok=0;
 function route(){
-  const [r,arg]=(location.hash.slice(2)||'list').split('/');
+  const [r,arg,arg2]=(location.hash.slice(2)||'list').split('/');
   const t=++tok;
   document.querySelectorAll('.tabbar a').forEach(a=>{if(a.dataset.r===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   $('#figs').hidden=r!=='list';
   header();
   if(r==='search')return vSearch(decodeURIComponent(arg||''),t);
+  if(r==='season')return vSeason(arg,arg2,t);
+  if(r==='settings')return vSettings();
   if(r==='discover')return vDiscover(t);
   if(r==='stats')return vStats();
   if(r==='anime')return vAnime(arg,t);
@@ -451,6 +472,109 @@ async function season(g,t){
   }catch(e){if(t===tok)$('#season').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
 }
 
+/* ---------- seasons (MAL-style seasonal chart) ---------- */
+const SEAS=['winter','spring','summer','fall'];
+const SN={winter:'Winter',spring:'Spring',summer:'Summer',fall:'Fall'};
+const curSeason=()=>{const d=new Date();return{y:d.getFullYear(),s:SEAS[Math.floor(d.getMonth()/3)]}};
+const shiftSeason=(y,s,n)=>{let i=SEAS.indexOf(s)+n;y+=Math.floor(i/4);i=((i%4)+4)%4;return{y,s:SEAS[i]}};
+const FMTS={all:'All',tv:'TV',ona:'ONA',movie:'Movies',other:'OVA & specials'};
+const inFmt=(m,f)=>f==='all'||(f==='tv'?['TV','TV Short'].includes(m.type):f==='ona'?m.type==='ONA':f==='movie'?m.type==='Movie':['OVA','Special','Music'].includes(m.type));
+let sFmt='tv',sSort='pop';
+const FS=F+' startDate{year month day} nextAiringEpisode{episode timeUntilAiring}';
+function airNote(raw){
+  const n=raw.nextAiringEpisode;
+  if(n){const d=Math.floor(n.timeUntilAiring/86400),h=Math.floor(n.timeUntilAiring%86400/3600);return `Ep ${n.episode} in ${d?d+'d ':''}${h}h`}
+  const sd=raw.startDate;if(raw.status==='NOT_YET_RELEASED'&&sd?.month)return 'Starts '+new Date(sd.year,sd.month-1,sd.day||1).toLocaleDateString(undefined,{month:'short',day:sd.day?'numeric':undefined});
+  return '';
+}
+async function vSeason(y,s,t){
+  const c=curSeason();
+  y=+y||c.y;s=SEAS.includes(s)?s:c.s;
+  const prev=shiftSeason(y,s,-1),next=shiftSeason(y,s,1),last=shiftSeason(c.y,c.s,-1),nx=shiftSeason(c.y,c.s,1);
+  const isNow=y===c.y&&s===c.s;
+  const years=[];for(let i=c.y+1;i>=1970;i--)years.push(i);
+  const quick=[[last,'Last season'],[c,'This season'],[nx,'Next season']];
+  app.innerHTML=`<main class="wrap"><section class="sect" style="padding-top:14px">
+    <div class="chips">${quick.map(([q,l])=>`<a class="chip" style="display:inline-grid;place-items:center;text-decoration:none;color:inherit" aria-pressed="${q.y===y&&q.s===s}" href="#/season/${q.y}/${q.s}">${l}</a>`).join('')}</div>
+    <div class="snav"><button type="button" id="sPrev" aria-label="${SN[prev.s]} ${prev.y}">‹</button><h2>${SN[s]} ${y}</h2><button type="button" id="sNext" aria-label="${SN[next.s]} ${next.y}">›</button></div>
+    <div class="spick"><select id="sS" aria-label="Season">${SEAS.map(x=>`<option value="${x}">${SN[x]}</option>`).join('')}</select><select id="sY" aria-label="Year">${years.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="chips" id="sF" style="margin-top:10px">${Object.entries(FMTS).map(([k,l])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${sFmt===k}">${l}</button>`).join('')}</div>
+    <div class="tools" style="grid-template-columns:minmax(0,1fr)"><select id="sSort" aria-label="Sort"><option value="pop">Most popular</option><option value="score">Highest score</option><option value="date">Start date</option><option value="title">Title</option></select></div>
+  </section><div id="sRes"><p class="status">Loading ${SN[s]} ${y}…</p></div>${isNow?'<section class="sect"><h2>Continuing from earlier seasons</h2><div id="sCont"><p class="status">Loading…</p></div></section>':''}<div style="height:20px"></div></main>`;
+  $('#sS').value=s;$('#sY').value=y;$('#sSort').value=sSort;
+  const go=(yy,ss)=>location.hash=`#/season/${yy}/${ss}`;
+  $('#sPrev').addEventListener('click',()=>go(prev.y,prev.s));$('#sNext').addEventListener('click',()=>go(next.y,next.s));
+  $('#sS').addEventListener('change',e=>go(y,e.target.value));$('#sY').addEventListener('change',e=>go(e.target.value,s));
+  bindAdd(app.querySelector('main'));
+  let items=[];
+  const draw=()=>{
+    const box=$('#sRes');if(!box)return;
+    let r=items.filter(x=>inFmt(x.m,sFmt));
+    const S={pop:(a,b)=>b.pop-a.pop,score:(a,b)=>b.m.mal-a.m.mal,title:(a,b)=>a.m.title.localeCompare(b.m.title),date:(a,b)=>a.sd-b.sd};r.sort(S[sSort]);
+    const onList=r.filter(x=>list[x.m.id]).length;
+    box.innerHTML=r.length?`<p class="small muted" style="margin:0">${r.length} shows${onList?` · ${onList} on your list`:''}</p><div class="poster">${r.map(x=>posterCard(x.m,x.note?`<span class="air">${esc(x.note)}</span>`:'')).join('')}</div>`:`<p class="status">No ${sFmt==='all'?'':FMTS[sFmt]+' '}shows found for ${SN[s]} ${y}${items.length?'. Try another format':''}.</p>`;
+  };
+  $('#sF').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;sFmt=b.dataset.f;$('#sF').querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
+  $('#sSort').addEventListener('change',e=>{sSort=e.target.value;draw()});
+  try{
+    for(let page=1;page<=4;page++){
+      const j=await gql(`query($s:MediaSeason,$y:Int,$p:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage} media(season:$s,seasonYear:$y,type:ANIME,isAdult:false,sort:POPULARITY_DESC){${FS}}}}`,{s:s.toUpperCase(),y,p:page});
+      if(t!==tok)return;
+      for(const raw of j.Page?.media||[]){const sd=raw.startDate;items.push({m:fromA(raw),pop:raw.popularity||0,sd:sd?.year?(sd.year*10000+(sd.month||12)*100+(sd.day||31)):99999999,note:airNote(raw)})}
+      draw();
+      if(!j.Page?.pageInfo?.hasNextPage)break;
+    }
+    if(!items.length)draw();
+  }catch(e){if(t===tok)$('#sRes').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
+  if(!isNow||t!==tok)return;
+  try{
+    const j=await gql(`{Page(perPage:50){media(type:ANIME,status:RELEASING,isAdult:false,sort:POPULARITY_DESC){${FS}}}}`);if(t!==tok)return;
+    const ids=new Set(items.map(x=>x.m.id));
+    const r=(j.Page?.media||[]).filter(raw=>!ids.has(aid(raw))&&!(raw.season===s.toUpperCase()&&raw.seasonYear===y)).map(raw=>({m:fromA(raw),note:airNote(raw)}));
+    $('#sCont').innerHTML=r.length?`<div class="row">${r.map(x=>posterCard(x.m,x.note?`<span class="air">${esc(x.note)}</span>`:'')).join('')}</div>`:'<p class="status">None.</p>';
+  }catch(e){if(t===tok)$('#sCont').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
+}
+
+/* ---------- appearance ---------- */
+const COLORS=[['#e3263a','Red'],['#ec4899','Pink'],['#f97316','Orange'],['#eab308','Gold'],['#16a34a','Green'],['#0d9488','Teal'],['#2563eb','Blue'],['#6366f1','Indigo'],['#475569','Slate']];
+const FONTS={
+  poster:{n:'Poster',d:"'Dela Gothic One'",b:"'Zen Kaku Gothic New'",q:'family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700'},
+  clean:{n:'Clean',d:"'Inter'",b:"'Inter'",w:800,q:'family=Inter:wght@400;500;700;800'},
+  rounded:{n:'Rounded',d:"'M PLUS Rounded 1c'",b:"'M PLUS Rounded 1c'",w:800,q:'family=M+PLUS+Rounded+1c:wght@400;500;700;800'},
+  manga:{n:'Manga',d:"'Bangers'",b:"'Nunito'",q:'family=Bangers&family=Nunito:wght@400;500;700'},
+  bold:{n:'Bold',d:"'Archivo Black'",b:"'Archivo'",q:'family=Archivo+Black&family=Archivo:wght@400;500;700'},
+  classic:{n:'Classic',d:"'Shippori Mincho B1'",b:"'Noto Sans JP'",w:800,q:'family=Shippori+Mincho+B1:wght@800&family=Noto+Sans+JP:wght@400;500;700'}
+};
+const loadedFonts=new Set(['poster']);
+function loadFont(k){if(loadedFonts.has(k)||!FONTS[k])return;loadedFonts.add(k);const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?'+FONTS[k].q+'&display=swap';document.head.append(l)}
+function lum(hex){const v=hex.replace('#','').match(/../g).map(x=>parseInt(x,16)/255).map(c=>c<=.03928?c/12.92:((c+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]}
+function applyTheme(){
+  const r=document.documentElement.style,th=prefs.theme||{};
+  const c=/^#[0-9a-f]{6}$/i.test(th.color||'')?th.color:'';
+  if(c){r.setProperty('--red',c);r.setProperty('--on',lum(c)>0.45?'#17141c':'#fff')}else{r.removeProperty('--red');r.removeProperty('--on')}
+  r.colorScheme=th.mode==='light'?'light':th.mode==='dark'?'dark':'light dark';
+  const f=FONTS[th.font]||FONTS.poster;loadFont(th.font||'poster');
+  r.setProperty('--fd',f.d);r.setProperty('--fb',f.b);r.setProperty('--fdw',f.w||400);
+  document.querySelector('meta[name=theme-color]').content=c||'#e3263a';
+}
+function setTheme(p){prefs.theme={...(prefs.theme||{}),...p};store.set('at.prefs',prefs);applyTheme();vSettings()}
+function vSettings(){
+  const th=prefs.theme||{},cur=(th.color||'#e3263a').toLowerCase();
+  Object.keys(FONTS).forEach(loadFont);
+  app.innerHTML=`<main class="wrap">
+  <section class="sect"><h2>Theme colour</h2><p class="small muted" style="margin:0">Used for the header, buttons and highlights.</p>
+  <div class="sw" id="sw">${COLORS.map(([h,n])=>`<button type="button" data-c="${h}" aria-label="${n}" aria-pressed="${cur===h}" style="background:${h}"></button>`).join('')}
+  <label title="Pick any colour" aria-label="Custom colour" style="${COLORS.some(c=>c[0]===cur)?'':'border:3px solid var(--ink);background:'+esc(cur)}">＋<input type="color" id="cc" value="${esc(cur)}"></label></div></section>
+  <section class="sect"><h2>Light or dark</h2><div class="seg" id="mode">${[['auto','Match phone'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" class="chip" data-m="${k}" aria-pressed="${(th.mode||'auto')===k}">${l}</button>`).join('')}</div></section>
+  <section class="sect"><h2>Font</h2><div class="fonts" id="fonts">${Object.entries(FONTS).map(([k,f])=>`<button type="button" data-f="${k}" aria-pressed="${(th.font||'poster')===k}"><b style="font-family:${f.d},sans-serif;font-weight:${f.w||400}">${f.n}</b><span style="font-family:${f.b},sans-serif">Sousou no Frieren · 28 eps</span></button>`).join('')}</div></section>
+  <section class="sect"><button type="button" class="sec" id="reset">Reset to default</button></section><div style="height:20px"></div></main>`;
+  $('#sw').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setTheme({color:b.dataset.c})});
+  $('#cc').addEventListener('change',e=>setTheme({color:e.target.value}));
+  $('#mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setTheme({mode:b.dataset.m})});
+  $('#fonts').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b)setTheme({font:b.dataset.f})});
+  $('#reset').addEventListener('click',()=>{prefs.theme={};store.set('at.prefs',prefs);applyTheme();vSettings()});
+}
+
 /* ---------- stats & data ---------- */
 const bars=(rows,max,fmt=n=>n)=>rows.map(([l,n])=>`<div class="brow"><span>${esc(l)}</span><div class="t"><i style="width:${max?n/max*100:0}%"></i></div><span class="n">${esc(fmt(n))}</span></div>`).join('');
 function vStats(){
@@ -525,6 +649,7 @@ async function enrich(){
 }
 
 /* ---------- start ---------- */
+applyTheme();
 route();
 if(all().some(x=>typeof x.id==='number'&&!x.img&&!x.noData))enrich();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
