@@ -404,13 +404,14 @@ function affinity(){
 function fitOf(x,g){if(!g||!x.genres?.length)return null;const v=x.genres.map(k=>g[k]?g[k].s/Math.sqrt(g[k].n+1):0);return v.reduce((a,b)=>a+b,0)/Math.sqrt(v.length)}
 const fitLab=f=>f==null?'':f>0.8?'Strong fit':f>0.1?'Good fit':f>-0.5?'Maybe':'Long shot';
 function vDiscover(t){
-  const seeds=all().filter(x=>x.score>=7&&!x.custom).sort((a,b)=>b.score-a.score||(b.u||0)-(a.u||0));
+  const scored=all().filter(x=>x.score>=7).sort((a,b)=>b.score-a.score||(b.u||0)-(a.u||0));
+  const seeds=scored.length>=5?scored:[...scored,...all().filter(x=>x.status==='completed'&&!x.score).sort((a,b)=>(b.end||'').localeCompare(a.end||'')||(b.u||0)-(a.u||0))].slice(0,10);
   const g=affinity();
   const plan=all().filter(x=>x.status==='plan').map(x=>({x,f:fitOf(x,g)})).sort((a,b)=>(b.f??-99)-(a.f??-99)||(b.x.mal||0)-(a.x.mal||0));
   const fy=store.get('at.foryou',null);
   app.innerHTML=`<main class="wrap">
   <section class="sect"><div class="sh"><h2>For you</h2>${seeds.length?`<button type="button" class="sec" id="fyBtn">${fy?'Refresh':'Get picks'}</button>`:''}</div>
-  <p class="small muted" style="margin:0">${seeds.length?'From anime fans\' recommendations for the shows you rated 7 or higher.':'Score a few shows 7 or higher to get picks here.'}</p><div id="fy"></div></section>
+  <p class="small muted" style="margin:0">${seeds.length?(scored.length>=5?'From anime fans\' recommendations for the shows you rated 7 or higher.':'From anime fans\' recommendations for your top-rated and recently finished shows. Score more shows to sharpen these.'):'Score or finish a few shows to get picks here.'}</p><div id="fy"></div></section>
   <section class="sect"><h2>Airing now, for your taste</h2><p class="small muted" style="margin:0">Currently airing shows not on your list${g?', ranked by how well their genres match what you score highly':', by average score'}.</p><div id="season"><p class="status">Loading…</p></div></section>
   <section class="sect"><h2>Up next from your plan</h2><p class="small muted" style="margin:0">Your Plan to watch list${g?', ranked by fit to your taste':''}.</p>
   <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(x.title)}</b><div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'Score '+(+x.mal).toFixed(1):''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
@@ -436,7 +437,7 @@ async function buildFy(seeds,t){
     for(const src of [...(j.m?.media||[]),...(j.a?.media||[])]){
       const s=list[aid(src)];if(!s)continue;
       for(const x of src.recommendations?.nodes||[]){const r=x.mediaRecommendation;if(!r||r.isAdult||x.rating<=0)continue;const m=fromA(r);if(list[m.id]||hidden[m.id])continue;
-        const a=agg[m.id]??={...m,pts:0,because:[]};a.pts+=Math.log2(1+x.rating)*(s.score-5);if(!a.because.includes(s.title))a.because.push(s.title)}
+        const a=agg[m.id]??={...m,pts:0,because:[]};a.pts+=Math.log2(1+x.rating)*((s.score||7)-5);if(!a.because.includes(s.title))a.because.push(s.title)}
     }
   }catch(e){if(t===tok)box.innerHTML=`<p class="status">${esc(errMsg(e))}</p>`;return}
   const items=Object.values(agg).sort((a,b)=>b.pts-a.pts).slice(0,30);
@@ -466,11 +467,11 @@ function vStats(){
   <section class="sect"><h3 class="disp" style="font-size:20px">Score spread</h3><div class="bars">${sc.length?bars(hs,Math.max(...hs.map(r=>r[1]),1)):'<p class="muted">No scores yet.</p>'}</div></section>
   <section class="sect" style="padding-bottom:30px"><h2>Import and backup</h2>
   <p class="muted" style="margin:0">Your list lives on this device. Import your MyAnimeList export once, and export a backup now and then.</p>
-  <div class="drow"><label class="pri filebtn">Import MAL list or backup<input type="file" id="file" accept=".xml,.json,text/xml,application/json" hidden></label>
+  <div class="drow"><label class="pri filebtn">Import MAL list or backup<input type="file" id="file" accept=".xml,.gz,.json,text/xml,application/json,application/gzip,application/x-gzip" hidden></label>
   <button type="button" class="sec" id="exp">Export backup</button>${missing?`<button type="button" class="sec" id="enr">Load covers and details (${missing})</button>`:''}
   ${Object.keys(hidden).length?`<button type="button" class="sec" id="unh">Show hidden picks (${Object.keys(hidden).length})</button>`:''}</div>
   <p class="small muted" id="dmsg"></p>
-  <details><summary class="small">How to get your MyAnimeList export</summary><ol class="small muted"><li>On myanimelist.net, open your profile menu → <b>Export lists</b>.</li><li>Choose <b>Anime list</b> and export. MAL gives you a .xml.gz file.</li><li>Unzip it (most Android file managers can) to get the .xml file, then import it here.</li></ol></details>
+  <details><summary class="small">How to get your MyAnimeList export</summary><ol class="small muted"><li>On myanimelist.net, open your profile menu → <b>Export lists</b>.</li><li>Choose <b>Anime list</b> and export. MAL gives you a .xml.gz file.</li><li>Import that file here as it is. No need to unzip it.</li></ol></details>
   <p style="margin-top:24px"><button type="button" class="danger" id="wipe">Delete everything on this device</button></p></section></main>`;
   $('#file').addEventListener('change',importFile);
   $('#exp').addEventListener('click',()=>{const b=new Blob([JSON.stringify({app:'anime-tracker',exported:today(),items:all(),hidden},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='anime-list-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('#dmsg').textContent='Backup downloaded.'});
@@ -481,9 +482,12 @@ function vStats(){
 const MALST={'watching':'watching','completed':'completed','on-hold':'on_hold','dropped':'dropped','plan to watch':'plan','1':'watching','2':'completed','3':'on_hold','4':'dropped','6':'plan'};
 async function importFile(e){
   const f=e.target.files[0];e.target.value='';if(!f)return;const msg=t=>{const m=$('#dmsg');if(m)m.textContent=t};
-  if(/\.gz$/i.test(f.name))return msg('That file is still zipped. Unzip it first, then import the .xml inside.');
   let items=[];
-  try{const txt=await f.text();
+  try{let txt;
+    if(/\.gz$/i.test(f.name)){
+      if(!('DecompressionStream' in window))return msg('This browser can\'t open .gz files. Unzip it first, then import the .xml inside.');
+      txt=await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }else txt=await f.text();
     if(/^\s*[\[{]/.test(txt)){const v=JSON.parse(txt);items=(Array.isArray(v)?v:v.items||[]).filter(x=>x&&x.title&&x.id!=null);if(v.hidden&&typeof v.hidden==='object'){Object.assign(hidden,v.hidden);store.set('at.hidden',hidden)}}
     else{const d=new DOMParser().parseFromString(txt,'text/xml');const g=(n,t)=>(n.getElementsByTagName(t)[0]?.textContent||'').trim();
       const dt=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!s.startsWith('0000')?s.replace(/-00/g,'-01'):'';

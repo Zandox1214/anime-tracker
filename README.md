@@ -16,8 +16,8 @@ Open that link in Chrome, tap **⋮**, then **Install app** (or **Add to Home sc
 ## Import your MyAnimeList list
 
 1. On myanimelist.net, go to your profile menu → **Export lists** → Anime list. You get a `.xml.gz` file.
-2. Unzip it to get the `.xml` file.
-3. In the app, open **Stats → Import MAL list or backup** and pick the `.xml` file. Covers and details then load in the background from AniList, matched by MyAnimeList ID.
+2. Keep the file as it is. The app opens the `.xml.gz` directly.
+3. In the app, open **Stats → Import MAL list or backup** and pick that file. Covers and details then load in the background from AniList, matched by MyAnimeList ID.
 
 ## Backups
 
