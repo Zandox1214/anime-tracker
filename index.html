@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Anime tracker</title>
 <meta name="theme-color" content="#e3263a">
-<meta name="description" content="Personal anime tracker with MyAnimeList data">
+<meta name="description" content="Personal anime tracker with AniList data and MyAnimeList import">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -166,33 +166,43 @@ let undoFn=null,tT=0;
 function toast(t,undo){$('#toastTxt').textContent=t;undoFn=undo||null;$('#toastUndo').hidden=!undo;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>$('#toast').hidden=true,5000)}
 $('#toastUndo').addEventListener('click',()=>{if(undoFn)undoFn();$('#toast').hidden=true;route()});
 
-/* ---------- Jikan (MyAnimeList) client: ~2 requests/second, retries on rate limit ---------- */
+/* ---------- AniList client (GraphQL): paced requests, retries on rate limit ---------- */
+const AL='https://graphql.anilist.co';
 const cache=new Map();let last=0,chain=Promise.resolve(),fg=0;
-function jget(path,bg){
-  if(cache.has(path))return Promise.resolve(cache.get(path));
+function gql(query,variables={},bg){
+  const key=query+JSON.stringify(variables);
+  if(cache.has(key))return Promise.resolve(cache.get(key));
   if(!bg)fg++;
   const p=chain.then(async()=>{
     for(let a=0;a<5;a++){
-      const w=last+(bg?1100:450)-Date.now();if(w>0)await sleep(w);
+      const w=last+(bg?2200:700)-Date.now();if(w>0)await sleep(w);
       last=Date.now();let r;
-      try{r=await fetch(J+path)}catch{if(a>=2)throw new Error('offline');await sleep(1500);continue}
-      if(r.status===429||r.status>=500){await sleep(1200*(a+1));continue}
-      if(r.status===404)throw new Error('not found');
-      if(!r.ok)throw new Error('HTTP '+r.status);
-      const j=await r.json();cache.set(path,j);return j;
+      try{r=await fetch(AL,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query,variables})})}
+      catch{if(a>=2)throw new Error('offline');await sleep(1500);continue}
+      if(r.status===429||r.status>=500){const ra=+r.headers.get('Retry-After')||0;await sleep(ra?ra*1000+300:2000*(a+1));continue}
+      const j=await r.json().catch(()=>null);
+      if(!r.ok||!j||j.errors&&!j.data){if(r.status===404)throw new Error('not found');throw new Error('HTTP '+r.status)}
+      cache.set(key,j.data);return j.data;
     }
     throw new Error('busy');
   });
   chain=p.catch(()=>{});
   return bg?p:p.finally(()=>fg--);
 }
-const errMsg=e=>e.message==='offline'?'You seem to be offline.':e.message==='busy'?'MyAnimeList data is busy right now. Try again in a minute.':'Could not load data from MyAnimeList.';
-function fromJ(a){
-  const im=a.images?.webp?.image_url||a.images?.jpg?.image_url||'';
-  return{id:a.mal_id,title:a.title||'',en:a.title_english||'',jp:a.title_japanese||'',img:url(a.images?.webp?.large_image_url||a.images?.jpg?.large_image_url||im),thumb:url(im),
-    type:a.type||'',total:a.episodes||0,year:a.year||(a.aired?.prop?.from?.year)||0,season:a.season||'',airing:a.status||'',
-    genres:[...(a.genres||[]),...(a.themes||[]),...(a.demographics||[])].map(g=>g.name).slice(0,8),studios:(a.studios||[]).map(s=>s.name),mal:a.score||0}
+const errMsg=e=>e.message==='offline'?'You seem to be offline.':e.message==='busy'?'The anime database is busy right now. Try again in a minute.':'Could not load anime data.';
+const F='id idMal title{romaji english native} coverImage{extraLarge large medium} format episodes seasonYear season status genres tags{name rank isMediaSpoiler} studios(isMain:true){nodes{name}} averageScore meanScore popularity favourites isAdult';
+const FMT={TV:'TV',TV_SHORT:'TV Short',MOVIE:'Movie',SPECIAL:'Special',OVA:'OVA',ONA:'ONA',MUSIC:'Music'};
+const STAT={FINISHED:'Finished airing',RELEASING:'Airing now',NOT_YET_RELEASED:'Not yet aired',CANCELLED:'Cancelled',HIATUS:'On hiatus'};
+const aid=m=>m.idMal||('al'+m.id);
+function fromA(m){
+  const sc=m.averageScore||m.meanScore||0;
+  return{id:aid(m),al:m.id,title:m.title?.romaji||m.title?.english||'',en:m.title?.english||'',jp:m.title?.native||'',
+    img:url(m.coverImage?.extraLarge||m.coverImage?.large),thumb:url(m.coverImage?.medium||m.coverImage?.large),
+    type:FMT[m.format]||m.format||'',total:m.episodes||0,year:m.seasonYear||0,season:(m.season||'').toLowerCase(),airing:STAT[m.status]||'',
+    genres:[...(m.genres||[]),...(m.tags||[]).filter(t=>t.rank>=80&&!t.isMediaSpoiler).slice(0,3).map(t=>t.name)],
+    studios:(m.studios?.nodes||[]).map(s=>s.name),mal:sc?sc/10:0}
 }
+const byId=id=>typeof id==='number'?{idMal:id}:{id:+String(id).slice(2)};
 const META=['title','en','jp','img','thumb','type','total','year','season','airing','genres','studios','mal'];
 function mergeMeta(it,m){for(const k of META){if(m[k]&&(!Array.isArray(m[k])||m[k].length))it[k]=m[k]}return it}
 
@@ -226,7 +236,7 @@ function vList(){
   if(filter===null)filter=a.some(x=>x.status==='watching')?'watching':'all';
   const c=k=>k==='all'?a.length:a.filter(x=>x.status===k).length;
   app.innerHTML=`<main class="wrap"><div class="bar"><div class="chips" id="chips">${[...ST,'all'].map(k=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${filter===k}">${k==='all'?'All':SL[k]} · ${c(k)}</button>`).join('')}</div>
-  <div class="tools"><input id="lq" type="search" placeholder="Filter your list" aria-label="Filter your list" value="${esc(lq)}"><select id="sort" aria-label="Sort"><option value="u">Recent</option><option value="s">My score</option><option value="m">MAL score</option><option value="t">Title</option><option value="p">Progress</option></select></div></div>
+  <div class="tools"><input id="lq" type="search" placeholder="Filter your list" aria-label="Filter your list" value="${esc(lq)}"><select id="sort" aria-label="Sort"><option value="u">Recent</option><option value="s">My score</option><option value="m">Average score</option><option value="t">Title</option><option value="p">Progress</option></select></div></div>
   <div id="grid" class="grid"></div></main>`;
   $('#sort').value=sort;
   $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;vList()}});
@@ -237,7 +247,7 @@ function vList(){
 }
 function grid(){
   const g=$('#grid');if(!g)return;
-  if(!all().length){g.innerHTML=`<div class="empty" style="grid-column:1/-1"><h2>Your list is empty</h2><p class="muted">Search MyAnimeList to add shows, or import your MAL list.</p><p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="pri filebtn" href="#/search" style="text-decoration:none">Search shows</a><a class="sec filebtn" href="#/stats" style="text-decoration:none">Import from MyAnimeList</a></p></div>`;return}
+  if(!all().length){g.innerHTML=`<div class="empty" style="grid-column:1/-1"><h2>Your list is empty</h2><p class="muted">Search for shows to add, or import your MyAnimeList list.</p><p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="pri filebtn" href="#/search" style="text-decoration:none">Search shows</a><a class="sec filebtn" href="#/stats" style="text-decoration:none">Import from MyAnimeList</a></p></div>`;return}
   const q=norm(lq);
   let a=all().filter(x=>(filter==='all'||x.status===filter)&&(!q||norm(x.title+' '+x.en).includes(q)));
   const pr=x=>x.total?x.ep/x.total:0;
@@ -262,7 +272,7 @@ function logEp(id){
 /* ---------- search ---------- */
 let sCtl=0;
 function vSearch(q,t){
-  app.innerHTML=`<main class="wrap"><section class="sect"><h2>Search MyAnimeList</h2>
+  app.innerHTML=`<main class="wrap"><section class="sect"><h2>Search anime</h2>
   <form id="sf" class="tools" style="margin-top:10px"><input id="sq" type="search" placeholder="Title, e.g. Frieren" aria-label="Search titles" value="${esc(q)}" autocomplete="off"><button class="pri" type="submit">Search</button></form></section>
   <div id="sres"></div></main>`;
   $('#sf').addEventListener('submit',e=>{e.preventDefault();const v=$('#sq').value.trim();if(v)location.hash='#/search/'+encodeURIComponent(v)});
@@ -273,23 +283,23 @@ function vSearch(q,t){
 async function doSearch(q,t){
   const box=$('#sres');box.innerHTML='<p class="status">Searching…</p>';
   try{
-    const j=await jget('/anime?q='+encodeURIComponent(q)+'&limit=24&sfw=true&order_by=members&sort=desc');if(t!==tok)return;
-    const r=(j.data||[]).map(fromJ);
+    const j=await gql(`query($q:String){Page(perPage:24){media(search:$q,type:ANIME,isAdult:false,sort:[SEARCH_MATCH,POPULARITY_DESC]){${F}}}}`,{q});if(t!==tok)return;
+    const r=(j.Page?.media||[]).map(fromA);
     box.innerHTML=r.length?`<div class="poster">${r.map(posterCard).join('')}</div>`:'<p class="status">No results. Try another spelling.</p>';
   }catch(e){if(t===tok)box.innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
 }
 async function showTop(t){
   const box=$('#sres');box.innerHTML='<p class="status">Loading this season…</p>';
-  try{const j=await jget('/seasons/now?limit=24&sfw=true');if(t!==tok)return;
-    const r=(j.data||[]).map(fromJ).sort((a,b)=>b.mal-a.mal);
+  try{const r=await airing();if(t!==tok)return;r.sort((a,b)=>b.mal-a.mal);
     box.innerHTML=`<section class="sect"><h3 class="disp" style="font-size:20px">Airing this season</h3><div class="poster">${r.map(posterCard).join('')}</div></section>`;
   }catch(e){if(t===tok)box.innerHTML=''}
 }
 const metaCache={};
+async function airing(){const j=await gql(`{Page(perPage:30){media(type:ANIME,status:RELEASING,isAdult:false,sort:POPULARITY_DESC){${F}}}}`);return(j.Page?.media||[]).map(fromA)}
 function posterCard(m,extra=''){
   metaCache[m.id]=m;const on=list[m.id];
   return `<div class="pc"><a href="#/anime/${esc(m.id)}" style="text-decoration:none;color:inherit;display:grid;gap:4px">${url(m.img||m.thumb)?`<img src="${esc(m.img||m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(m.title,'ph')}
-  ${m.mal?`<span class="badge">★ ${esc(m.mal.toFixed?m.mal.toFixed(2):m.mal)}</span>`:''}<b>${esc(m.title)}</b>
+  ${m.mal?`<span class="badge">★ ${esc((+m.mal).toFixed(1))}</span>`:''}<b>${esc(m.title)}</b>
   <span class="small muted">${esc([m.type,m.year,m.total?m.total+' eps':''].filter(Boolean).join(' · '))}</span></a>${extra}
   ${on?`<span class="small muted">${esc(SL[on.status])} ✓</span>`:`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button></div>`}</div>`;
 }
@@ -305,7 +315,7 @@ function bindAdd(el){
 
 /* ---------- anime detail ---------- */
 async function vAnime(id,t){
-  id=/^\d+$/.test(id)?+id:id;
+  id=/^\d+$/.test(id)?+id:/^al\d+$/.test(id)?id:String(id);
   const mine=list[id],base=mine||metaCache[id]||{id,title:'Loading…'};
   app.innerHTML=`<main class="wrap"><div id="hero"></div><div id="minebox"></div>
   <section class="sect" id="synS" hidden><h2>Synopsis</h2><p class="syn" id="syn"></p></section>
@@ -314,41 +324,43 @@ async function vAnime(id,t){
   <p class="small muted" style="padding-block:20px" id="malLink"></p></main>`;
   $('#vaLang').value=prefs.va;
   hero(base,null);mineBox(id);bindAdd($('#recRow'));
-  if(typeof id!=='number'){$('#castS').hidden=$('#recS').hidden=true;return}
-  $('#malLink').innerHTML=`<a href="https://myanimelist.net/anime/${id}" target="_blank" rel="noopener">Open on MyAnimeList</a> · Data from MyAnimeList via Jikan.`;
-  let full=null;
-  try{const j=await jget('/anime/'+id+'/full');if(t!==tok)return;full=j.data;const m=fromJ(full);metaCache[id]=m;
-    if(list[id]){save(mergeMeta(list[id],m))}
-    hero(m,full);mineBox(id);
-    if(full.synopsis){$('#syn').textContent=full.synopsis;$('#synS').hidden=false}
-  }catch(e){if(t===tok)$('#hero').insertAdjacentHTML('beforeend',`<p class="status">${esc(errMsg(e))}</p>`)}
-  if(t!==tok)return;
-  let chars=[];
-  const drawCast=(n)=>{
+  if(typeof id!=='number'&&!/^al\d+$/.test(id)){$('#castS').hidden=$('#recS').hidden=true;return}
+  let full=null,chars=[];
+  try{
+    const j=await gql(`query($id:Int,$idMal:Int){Media(id:$id,idMal:$idMal,type:ANIME){${F} siteUrl description(asHtml:false) rankings{rank type allTime context}
+      characters(sort:[ROLE,RELEVANCE,ID],perPage:50){edges{role node{name{full} image{medium}} ja:voiceActors(language:JAPANESE){name{full} image{medium}} en:voiceActors(language:ENGLISH){name{full} image{medium}}}}
+      recommendations(sort:RATING_DESC,perPage:16){nodes{rating mediaRecommendation{${F}}}}}}`,byId(id));
+    if(t!==tok)return;full=j.Media;
+  }catch(e){if(t===tok){$('#hero').insertAdjacentHTML('beforeend',`<p class="status">${esc(errMsg(e))}</p>`);$('#cast').innerHTML='';$('#recRow').innerHTML=''}return}
+  const m=fromA(full);metaCache[id]=m;
+  if(list[id])save(mergeMeta(list[id],m));
+  hero(m,full);mineBox(id);
+  const syn=new DOMParser().parseFromString(String(full.description||'').replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent.trim();
+  if(syn){$('#syn').textContent=syn;$('#synS').hidden=false}
+  $('#malLink').innerHTML=(full.idMal?`<a href="https://myanimelist.net/anime/${+full.idMal}" target="_blank" rel="noopener">Open on MyAnimeList</a> · `:'')+`<a href="https://anilist.co/anime/${+full.id}" target="_blank" rel="noopener">Open on AniList</a> · Data from AniList.`;
+  chars=(full.characters?.edges||[]);
+  const roleL={MAIN:'Main',SUPPORTING:'Supporting',BACKGROUND:'Background'};
+  const drawCast=n=>{
     const lang=prefs.va;
     const rows=chars.slice(0,n).map(c=>{
-      const vas=(c.voice_actors||[]).filter(v=>lang==='any'||v.language===lang);const v=vas[0];
-      return `<div class="cm">${url(c.character?.images?.webp?.image_url||c.character?.images?.jpg?.image_url)?`<img src="${esc(url(c.character.images.webp?.image_url||c.character.images.jpg.image_url))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<div class="ph"></div>'}
-      <div><b>${esc(name(c.character?.name))}</b><span class="small muted">${esc(c.role||'')}</span></div>
-      <div class="r">${v?`<b>${esc(name(v.person?.name))}</b><span class="small muted">${esc(v.language)}</span>`:'<span class="small muted">No VA listed</span>'}</div>
-      ${v&&url(v.person?.images?.jpg?.image_url)?`<img src="${esc(url(v.person.images.jpg.image_url))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<div class="ph"></div>'}</div>`}).join('');
-    $('#cast').innerHTML=chars.length?`<div class="cast">${rows}</div>${chars.length>n?`<p><button type="button" class="sec" id="moreCast">Show all ${chars.length} characters</button></p>`:''}`:'<p class="status">No characters listed on MyAnimeList yet.</p>';
+      const v=lang==='English'?c.en?.[0]:lang==='Japanese'?c.ja?.[0]:(c.ja?.[0]||c.en?.[0]);
+      const vl=v?(v===c.en?.[0]&&lang!=='Japanese'?'English':'Japanese'):'';
+      return `<div class="cm">${url(c.node?.image?.medium)?`<img src="${esc(url(c.node.image.medium))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<div class="ph"></div>'}
+      <div><b>${esc(c.node?.name?.full)}</b><span class="small muted">${esc(roleL[c.role]||'')}</span></div>
+      <div class="r">${v?`<b>${esc(v.name?.full)}</b><span class="small muted">${esc(vl)}</span>`:'<span class="small muted">No VA listed</span>'}</div>
+      ${v&&url(v.image?.medium)?`<img src="${esc(url(v.image.medium))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<div class="ph"></div>'}</div>`}).join('');
+    $('#cast').innerHTML=chars.length?`<div class="cast">${rows}</div>${chars.length>n?`<p><button type="button" class="sec" id="moreCast">Show all ${chars.length} characters</button></p>`:''}`:'<p class="status">No characters listed yet.</p>';
     $('#moreCast')?.addEventListener('click',()=>drawCast(chars.length));
   };
-  try{const j=await jget('/anime/'+id+'/characters');if(t!==tok)return;
-    chars=(j.data||[]).sort((a,b)=>(a.role==='Main'?0:1)-(b.role==='Main'?0:1)||(b.favorites||0)-(a.favorites||0));
-    drawCast(12);
-    $('#vaLang').addEventListener('change',e=>{prefs.va=e.target.value;store.set('at.prefs',prefs);drawCast(12)});
-  }catch(e){if(t===tok)$('#cast').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
-  if(t!==tok)return;
-  try{const j=await jget('/anime/'+id+'/recommendations');if(t!==tok)return;
-    const r=(j.data||[]).slice(0,16).map(x=>({...fromJ(x.entry),votes:x.votes}));
-    $('#recRow').innerHTML=r.length?`<div class="row">${r.map(m=>posterCard(m,`<span class="small muted">${esc(m.votes)} fans</span>`)).join('')}</div>`:'<p class="status">No recommendations yet.</p>';
-  }catch(e){if(t===tok)$('#recRow').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
+  drawCast(12);
+  $('#vaLang').addEventListener('change',e=>{prefs.va=e.target.value;store.set('at.prefs',prefs);drawCast(12)});
+  const r=(full.recommendations?.nodes||[]).filter(x=>x.mediaRecommendation&&!x.mediaRecommendation.isAdult&&x.rating>0).map(x=>({...fromA(x.mediaRecommendation),votes:x.rating}));
+  $('#recRow').innerHTML=r.length?`<div class="row">${r.map(m=>posterCard(m,`<span class="small muted">${esc(m.votes)} fans</span>`)).join('')}</div>`:'<p class="status">No recommendations yet.</p>';
 }
 function hero(m,full){
-  const k=[[m.mal?(+m.mal).toFixed(2):'–','MAL score'],[full?.rank?'#'+full.rank:'–','Ranked'],[full?.popularity?'#'+full.popularity:'–','Popularity'],[full?.members?full.members.toLocaleString():'–','Members']];
-  const aired=full?.aired?.string||'';
+  const rk=(full?.rankings||[]).find(x=>x.allTime&&x.type==='RATED'),pk=(full?.rankings||[]).find(x=>x.allTime&&x.type==='POPULAR');
+  const k=[[m.mal?(+m.mal).toFixed(1):'–','Average score'],[rk?'#'+rk.rank:'–','Top rated'],[pk?'#'+pk.rank:'–','Most popular'],[full?.popularity?full.popularity.toLocaleString():'–','Members']];
+  const aired='';
   $('#hero').innerHTML=`<div class="hero">${url(m.img)?`<img src="${esc(m.img)}" alt="" referrerpolicy="no-referrer">`:ph(m.title||'?','ph')}
   <div><h1>${esc(m.title)}</h1>${m.en&&m.en!==m.title?`<div class="alt">${esc(m.en)}</div>`:''}${m.jp?`<div class="alt">${esc(m.jp)}</div>`:''}
   <div class="alt">${esc([m.type,m.total?m.total+' eps':'',m.airing,m.season&&m.year?m.season[0].toUpperCase()+m.season.slice(1)+' '+m.year:aired,(m.studios||[]).join(', ')].filter(Boolean).join(' · '))}</div>
@@ -392,22 +404,22 @@ function affinity(){
 function fitOf(x,g){if(!g||!x.genres?.length)return null;const v=x.genres.map(k=>g[k]?g[k].s/Math.sqrt(g[k].n+1):0);return v.reduce((a,b)=>a+b,0)/Math.sqrt(v.length)}
 const fitLab=f=>f==null?'':f>0.8?'Strong fit':f>0.1?'Good fit':f>-0.5?'Maybe':'Long shot';
 function vDiscover(t){
-  const seeds=all().filter(x=>x.score>=7&&typeof x.id==='number').sort((a,b)=>b.score-a.score||(b.u||0)-(a.u||0));
+  const seeds=all().filter(x=>x.score>=7&&!x.custom).sort((a,b)=>b.score-a.score||(b.u||0)-(a.u||0));
   const g=affinity();
   const plan=all().filter(x=>x.status==='plan').map(x=>({x,f:fitOf(x,g)})).sort((a,b)=>(b.f??-99)-(a.f??-99)||(b.x.mal||0)-(a.x.mal||0));
   const fy=store.get('at.foryou',null);
   app.innerHTML=`<main class="wrap">
   <section class="sect"><div class="sh"><h2>For you</h2>${seeds.length?`<button type="button" class="sec" id="fyBtn">${fy?'Refresh':'Get picks'}</button>`:''}</div>
-  <p class="small muted" style="margin:0">${seeds.length?'From MyAnimeList fans\' recommendations for the shows you rated 7 or higher.':'Score a few shows 7 or higher to get picks here.'}</p><div id="fy"></div></section>
-  <section class="sect"><h2>This season, for your taste</h2><p class="small muted" style="margin:0">Currently airing shows not on your list${g?', ranked by how well their genres match what you score highly':', by MAL score'}.</p><div id="season"><p class="status">Loading…</p></div></section>
+  <p class="small muted" style="margin:0">${seeds.length?'From anime fans\' recommendations for the shows you rated 7 or higher.':'Score a few shows 7 or higher to get picks here.'}</p><div id="fy"></div></section>
+  <section class="sect"><h2>Airing now, for your taste</h2><p class="small muted" style="margin:0">Currently airing shows not on your list${g?', ranked by how well their genres match what you score highly':', by average score'}.</p><div id="season"><p class="status">Loading…</p></div></section>
   <section class="sect"><h2>Up next from your plan</h2><p class="small muted" style="margin:0">Your Plan to watch list${g?', ranked by fit to your taste':''}.</p>
-  <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(x.title)}</b><div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'MAL '+x.mal:''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
+  <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(x.title)}</b><div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'Score '+(+x.mal).toFixed(1):''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
   <div style="height:20px"></div></main>`;
   const el=app.querySelector('main');bindAdd(el);
   el.addEventListener('click',e=>{const b=e.target.closest('[data-hide]');if(!b)return;const m=metaCache[b.dataset.hide];hidden[b.dataset.hide]=m?.title||1;store.set('at.hidden',hidden);b.closest('.pc').remove();toast('Hidden '+(m?.title||''))});
   if(fy)drawFy(fy.items);
-  $('#fyBtn')?.addEventListener('click',()=>buildFy(seeds.slice(0,6),t));
-  if(!fy&&seeds.length)buildFy(seeds.slice(0,6),t);
+  $('#fyBtn')?.addEventListener('click',()=>buildFy(seeds.slice(0,10),t));
+  if(!fy&&seeds.length)buildFy(seeds.slice(0,10),t);
   season(g,t);
 }
 function drawFy(items){
@@ -416,22 +428,24 @@ function drawFy(items){
   box.innerHTML=r.length?`<div class="poster">${r.slice(0,18).map(m=>posterCard(m,`<span class="why">Because you liked ${esc(m.because.slice(0,2).join(' and '))}</span><button type="button" class="muted small" data-hide="${esc(m.id)}" style="min-height:32px;padding:0">Not interested</button>`)).join('')}</div>`:'<p class="status">No new picks. Rate more shows or tap Refresh.</p>';
 }
 async function buildFy(seeds,t){
-  const box=$('#fy');box.innerHTML='<p class="status">Asking MyAnimeList fans…</p>';
-  const agg={};let n=0;
-  for(const s of seeds){
-    try{const j=await jget('/anime/'+s.id+'/recommendations');
-      for(const x of (j.data||[]).slice(0,20)){const m=fromJ(x.entry);if(list[m.id]||hidden[m.id])continue;
-        const a=agg[m.id]??={...m,pts:0,because:[]};a.pts+=Math.log2(1+x.votes)*(s.score-5);if(!a.because.includes(s.title))a.because.push(s.title)}
-    }catch{}
-    if(t===tok&&$('#fy'))box.innerHTML=`<p class="status">Asking MyAnimeList fans… ${++n} of ${seeds.length}</p>`;
-  }
+  const box=$('#fy');box.innerHTML='<p class="status">Gathering fan recommendations…</p>';
+  const agg={};
+  const malIds=seeds.filter(s=>typeof s.id==='number').map(s=>s.id),alIds=seeds.filter(s=>typeof s.id!=='number').map(s=>+String(s.id).slice(2));
+  try{
+    const j=await gql(`query($m:[Int],$a:[Int]){m:Page(perPage:10){media(idMal_in:$m,type:ANIME){id idMal recommendations(sort:RATING_DESC,perPage:20){nodes{rating mediaRecommendation{${F}}}}}} a:Page(perPage:10){media(id_in:$a,type:ANIME){id idMal recommendations(sort:RATING_DESC,perPage:20){nodes{rating mediaRecommendation{${F}}}}}}}`,{m:malIds.length?malIds:[0],a:alIds.length?alIds:[0]});
+    for(const src of [...(j.m?.media||[]),...(j.a?.media||[])]){
+      const s=list[aid(src)];if(!s)continue;
+      for(const x of src.recommendations?.nodes||[]){const r=x.mediaRecommendation;if(!r||r.isAdult||x.rating<=0)continue;const m=fromA(r);if(list[m.id]||hidden[m.id])continue;
+        const a=agg[m.id]??={...m,pts:0,because:[]};a.pts+=Math.log2(1+x.rating)*(s.score-5);if(!a.because.includes(s.title))a.because.push(s.title)}
+    }
+  }catch(e){if(t===tok)box.innerHTML=`<p class="status">${esc(errMsg(e))}</p>`;return}
   const items=Object.values(agg).sort((a,b)=>b.pts-a.pts).slice(0,30);
   store.set('at.foryou',{at:Date.now(),items});
   if(t===tok){drawFy(items);const fb=$('#fyBtn');if(fb)fb.textContent='Refresh'}
 }
 async function season(g,t){
-  try{const j=await jget('/seasons/now?limit=25&sfw=true');if(t!==tok)return;
-    const r=(j.data||[]).map(fromJ).filter(m=>!list[m.id]&&!hidden[m.id]).map(m=>({m,f:fitOf(m,g)})).sort((a,b)=>g?(b.f-a.f)||(b.m.mal-a.m.mal):b.m.mal-a.m.mal);
+  try{const all0=await airing();if(t!==tok)return;
+    const r=all0.filter(m=>!list[m.id]&&!hidden[m.id]).map(m=>({m,f:fitOf(m,g)})).sort((a,b)=>g?(b.f-a.f)||(b.m.mal-a.m.mal):b.m.mal-a.m.mal);
     $('#season').innerHTML=`<div class="row">${r.map(({m,f})=>posterCard(m,f!=null?`<span class="fit" style="justify-self:start">${fitLab(f)}</span>`:'')).join('')}</div>`;
   }catch(e){if(t===tok)$('#season').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`}
 }
@@ -444,7 +458,7 @@ function vStats(){
   const g={};for(const x of sc)for(const k of x.genres||[]){g[k]??={sum:0,n:0};g[k].sum+=x.score;g[k].n++}
   const gr=Object.entries(g).filter(([,v])=>v.n>=2).map(([k,v])=>[k+' ('+v.n+')',v.sum/v.n]).sort((p,r)=>r[1]-p[1]).slice(0,10);
   const hs=[10,9,8,7,6,5,4,3,2,1].map(n=>[String(n),sc.filter(x=>x.score===n).length]);
-  const missing=a.filter(x=>typeof x.id==='number'&&!x.img).length;
+  const missing=a.filter(x=>typeof x.id==='number'&&!x.img&&!x.noData).length;
   app.innerHTML=`<main class="wrap">
   <section class="sect"><h2>Your numbers</h2><div class="big">${[[a.length,'shows on your list'],[a.filter(x=>x.status==='completed').length,'completed'],[eps.toLocaleString(),'episodes watched'],[(eps*24/1440).toFixed(1),'days watching (≈24 min/ep)'],[sc.length?(sc.reduce((s,x)=>s+x.score,0)/sc.length).toFixed(2):'–','mean score']].map(([b,t])=>`<div><b>${esc(b)}</b>${esc(t)}</div>`).join('')}</div></section>
   <section class="sect"><h3 class="disp" style="font-size:20px">By status</h3><div class="bars">${bars(sr,Math.max(...sr.map(r=>r[1]),1))}</div></section>
@@ -479,7 +493,7 @@ async function importFile(e){
   const now=Date.now();
   items.forEach((x,i)=>{if(!ST.includes(x.status))x.status='plan';x.score=Math.max(0,Math.min(10,+x.score||0));const ex=list[x.id];list[x.id]={...(ex||{}),...x,img:x.img||ex?.img||'',thumb:x.thumb||ex?.thumb||'',genres:x.genres?.length?x.genres:(ex?.genres||[]),u:x.u||now-i}});
   persist();header();localStorage.removeItem('at.foryou');
-  msg(`Imported ${items.length} shows. Loading covers and details from MyAnimeList in the background.`);
+  msg(`Imported ${items.length} shows. Loading covers and details in the background.`);
   enrich();
 }
 
@@ -488,16 +502,20 @@ let enriching=false;
 async function enrich(){
   if(enriching)return;enriching=true;
   const todo=()=>all().filter(x=>typeof x.id==='number'&&!x.img&&!x.noData);
-  const total=todo().length;let done=0;const bn=$('#banner');
+  const total=todo().length;let fails=0;const bn=$('#banner');
   while(true){
-    const x=todo()[0];if(!x)break;
+    const batch=todo().slice(0,50);if(!batch.length)break;
     if(!navigator.onLine){bn.textContent='Offline. Covers will finish loading when you reconnect.';bn.hidden=false;await sleep(5000);continue}
     while(fg>0)await sleep(400);
-    bn.textContent=`Loading covers and details… ${done} of ${total}`;bn.hidden=false;
-    try{const j=await jget('/anime/'+x.id,true);if(list[x.id]){list[x.id]=mergeMeta(list[x.id],fromJ(j.data));persist()}}
-    catch(e){if(e.message==='not found'&&list[x.id]){list[x.id].noData=1;persist()}else await sleep(5000)}
-    done++;
-    if(done%10===0&&(location.hash||'#/list').startsWith('#/list'))grid();
+    bn.textContent=`Loading covers and details… ${total-todo().length} of ${total}`;bn.hidden=false;
+    try{
+      const j=await gql(`query($ids:[Int]){Page(perPage:50){media(idMal_in:$ids,type:ANIME){${F}}}}`,{ids:batch.map(x=>x.id)},true);
+      const got=new Set();
+      for(const m of j.Page?.media||[]){const it=list[m.idMal];if(it){list[m.idMal]=mergeMeta(it,{...fromA(m),title:it.title||fromA(m).title});got.add(m.idMal)}}
+      for(const x of batch)if(!got.has(x.id)&&list[x.id])list[x.id].noData=1;
+      persist();fails=0;
+    }catch(e){if(++fails>4){bn.textContent='Could not load all covers right now. Open Stats to try again later.';await sleep(4000);break}await sleep(5000)}
+    if((location.hash||'#/list').startsWith('#/list'))grid();
   }
   bn.hidden=true;enriching=false;if((location.hash||'#/list').startsWith('#/list'))grid();
 }

@@ -1,5 +1,5 @@
 // Offline support: app shell cached, MAL images cached, MAL data network-first with cached fallback.
-const V = 'anime-tracker-v2';
+const V = 'anime-tracker-v3';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
 
   // Cover art, character and voice actor photos
-  if (u.hostname.endsWith('myanimelist.net') && u.hostname.startsWith('cdn')) {
+  if (u.hostname.endsWith('anilist.co') && u.hostname !== 'graphql.anilist.co') {
     e.respondWith(caches.open('anime-img').then(async c => {
       const hit = await c.match(req);
       if (hit) return hit;
@@ -32,15 +32,6 @@ self.addEventListener('fetch', e => {
       if (res.ok || res.type === 'opaque') { c.put(req, res.clone()); trim('anime-img', 1500); }
       return res;
     }));
-    return;
-  }
-
-  // MyAnimeList data via Jikan: fresh when online, cached when offline
-  if (u.hostname === 'api.jikan.moe') {
-    e.respondWith(fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open('anime-api').then(c => { c.put(req, copy); trim('anime-api', 400); }); }
-      return res;
-    }).catch(() => caches.open('anime-api').then(c => c.match(req)).then(r => r || Response.error())));
     return;
   }
 

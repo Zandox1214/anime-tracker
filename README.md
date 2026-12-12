@@ -1,6 +1,6 @@
 # Anime tracker
 
-A personal anime tracker that uses MyAnimeList data (through the free Jikan API). It has covers, characters and voice actors, recommendations, and a one-time import of your MAL list. Your list is saved on the device you use it on.
+A personal anime tracker that uses AniList data (the free AniList API), with a one-time MyAnimeList list import. It has covers, characters and voice actors, recommendations, and a one-time import of your MAL list. Your list is saved on the device you use it on.
 
 ## Put it on GitHub Pages
 
@@ -17,7 +17,7 @@ Open that link in Chrome, tap **⋮**, then **Install app** (or **Add to Home sc
 
 1. On myanimelist.net, go to your profile menu → **Export lists** → Anime list. You get a `.xml.gz` file.
 2. Unzip it to get the `.xml` file.
-3. In the app, open **Stats → Import MAL list or backup** and pick the `.xml` file. Covers and details then load in the background, at about one show per second because of MAL's rate limits.
+3. In the app, open **Stats → Import MAL list or backup** and pick the `.xml` file. Covers and details then load in the background from AniList, matched by MyAnimeList ID.
 
 ## Backups
 
