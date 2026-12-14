@@ -1,5 +1,5 @@
 // Offline support: app shell cached, MAL images cached, MAL data network-first with cached fallback.
-const V = 'anime-tracker-v6';
+const V = 'anime-tracker-v7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -37,7 +37,7 @@ self.addEventListener('fetch', e => {
 
   // App files: network first so updates arrive, cache when offline
   if (u.origin === location.origin) {
-    e.respondWith(fetch(req).then(res => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(V).then(c => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req).then(r => r || caches.match('index.html'))));
