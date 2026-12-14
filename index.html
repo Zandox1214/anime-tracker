@@ -33,7 +33,7 @@ header{background:var(--red);color:var(--on);padding-top:env(safe-area-inset-top
 .top .logo{width:clamp(36px,8vw,46px);height:clamp(36px,8vw,46px);flex:none}
 .top button{background:var(--on);color:var(--red)}
 .top .gear{background:transparent;color:var(--on);padding:0 10px;font-size:22px}
-.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:18px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-bottom:18px}
 .figs b{display:block;font-family:var(--fd),sans-serif;font-weight:400;font-size:clamp(24px,6vw,36px);line-height:1.1}
 .figs span{font-size:14px;opacity:.9}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
@@ -151,7 +151,6 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
   <div class="wrap figs" id="figs">
     <div><b id="fWatch">0</b><span>watching now</span></div>
     <div><b id="fEps">0</b><span>episodes watched</span></div>
-    <div><b id="fMean">–</b><span>mean score</span></div>
   </div>
 </header>
 <div id="banner" class="banner" hidden></div>
@@ -245,7 +244,6 @@ function header(){
   const a=all();
   $('#fWatch').textContent=a.filter(x=>x.status==='watching').length;
   $('#fEps').textContent=a.reduce((s,x)=>s+(+x.ep||0),0).toLocaleString();
-  const sc=a.filter(x=>x.score>0);$('#fMean').textContent=sc.length?(sc.reduce((s,x)=>s+x.score,0)/sc.length).toFixed(2):'–';
 }
 $('#hdrAdd').addEventListener('click',()=>location.hash='#/search');
 $('#hdrSet').addEventListener('click',()=>location.hash='#/settings');
@@ -821,14 +819,14 @@ const bars=(rows,max,fmt=n=>n)=>rows.map(([l,n])=>`<div class="brow"><span>${esc
 function vStats(){
   const a=all(),eps=a.reduce((s,x)=>s+(+x.ep||0),0),sc=a.filter(x=>x.score>0);
   const sr=ST.map(k=>[SL[k],a.filter(x=>x.status===k).length]);
-  const g={};for(const x of sc)for(const k of x.genres||[]){g[k]??={sum:0,n:0};g[k].sum+=x.score;g[k].n++}
-  const gr=Object.entries(g).filter(([,v])=>v.n>=2).map(([k,v])=>[k+' ('+v.n+')',v.sum/v.n]).sort((p,r)=>r[1]-p[1]).slice(0,10);
+  const seen=a.filter(x=>x.status!=='plan'),g={};for(const x of seen)for(const k of new Set(x.genres||[]))if(!GENERIC.has(k))g[k]=(g[k]||0)+1;
+  const gr=Object.entries(g).sort((p,r)=>r[1]-p[1]||p[0].localeCompare(r[0])).slice(0,12);
   const hs=[10,9,8,7,6,5,4,3,2,1].map(n=>[String(n),sc.filter(x=>x.score===n).length]);
   const missing=a.filter(x=>typeof x.id==='number'&&!x.img&&!x.noData).length;
   app.innerHTML=`<main class="wrap">
   <section class="sect"><h2>Your numbers</h2><div class="big">${[[a.length,'shows on your list'],[a.filter(x=>x.status==='completed').length,'completed'],[eps.toLocaleString(),'episodes watched'],[(eps*24/1440).toFixed(1),'days watching (≈24 min/ep)'],[sc.length?(sc.reduce((s,x)=>s+x.score,0)/sc.length).toFixed(2):'–','mean score']].map(([b,t])=>`<div><b>${esc(b)}</b>${esc(t)}</div>`).join('')}</div></section>
   <section class="sect"><h3 class="disp" style="font-size:20px">By status</h3><div class="bars">${bars(sr,Math.max(...sr.map(r=>r[1]),1))}</div></section>
-  <section class="sect"><h3 class="disp" style="font-size:20px">Genres you score highest</h3><div class="bars">${gr.length?bars(gr,10,n=>n.toFixed(1)):'<p class="muted">Score a few more shows to see this.</p>'}</div>${gr.length?'<p class="small muted">Average score per genre or theme, where you scored at least two shows.</p>':''}</section>
+  <section class="sect"><h3 class="disp" style="font-size:20px">Genres you watch most</h3><div class="bars">${gr.length?bars(gr,gr[0][1]):'<p class="muted">Watch a few shows to see this.</p>'}</div>${gr.length?`<p class="small muted">Number of shows in each genre or theme, from everything you've watched, are watching or dropped (${seen.length} shows).</p>`:''}</section>
   <section class="sect"><h3 class="disp" style="font-size:20px">Score spread</h3><div class="bars">${sc.length?bars(hs,Math.max(...hs.map(r=>r[1]),1)):'<p class="muted">No scores yet.</p>'}</div></section>
   <section class="sect" style="padding-bottom:30px"><h2>Import and backup</h2>
   <p class="muted" style="margin:0">Your list lives on this device. Import your MyAnimeList export once, and export a backup now and then.</p>
