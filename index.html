@@ -130,6 +130,21 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
 .seg{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 .share{display:inline-flex;align-items:center;gap:6px;margin-top:12px;min-height:40px;padding:0 14px}
 .share svg{width:18px;height:18px}
+.wo{list-style:none;padding:0;margin:10px 0 0;position:relative}
+.wo::before{content:'';position:absolute;left:13px;top:14px;bottom:14px;width:2px;background:var(--line)}
+.wo li{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:6px 0}
+.wo .dot{width:28px;height:28px;border-radius:50%;background:var(--field);border:2px solid var(--line);display:grid;place-items:center;font:700 12px var(--fb),sans-serif;color:var(--mute);margin-top:14px;position:relative;z-index:1}
+.wo li.ex .dot{width:14px;height:14px;margin:21px 7px 0}
+.wo li.cur .dot{background:var(--red);border-color:var(--red);color:var(--on)}
+.wo-c{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.wo li.cur .wo-c{border:2px solid var(--red)}
+.wo-c img,.wo-c .ph{width:44px;height:62px;border-radius:6px;object-fit:cover;background:var(--field)}
+.wo-c b{display:block;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.wo-l{display:block;font-size:12px;font-weight:700;color:var(--red)}
+.wo li.ex .wo-l{color:var(--mute)}
+.wo .acts{grid-column:2;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.wo .acts button{min-height:36px;padding:0 12px;font-size:13px}
+.wo li>.small{grid-column:2;margin-top:6px}
 .air-box{margin-top:10px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
 .air-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .air-st{font-weight:700;font-size:14px;border-radius:999px;padding:4px 12px;background:var(--field)}
@@ -369,12 +384,14 @@ async function vAnime(id,t){
   const mine=list[id],base=mine||metaCache[id]||{id,title:'Loading…'};
   app.innerHTML=`<main class="wrap"><div id="hero"></div><div id="minebox"></div>
   <section class="sect" id="synS" hidden><h2>Synopsis</h2><p class="syn" id="syn"></p></section>
+  <section class="sect" id="woS" hidden><div class="sh"><h2>Watch order</h2><span class="small muted" id="woInfo"></span></div><div id="wo"><p class="status">Loading the franchise…</p></div></section>
   <section class="sect" id="castS"><div class="sh"><h2>Characters &amp; voice actors</h2><select id="vaLang" aria-label="Voice actor language" style="width:auto"><option>Japanese</option><option>English</option><option value="any">Any</option></select></div><div id="cast"><p class="status">Loading cast…</p></div></section>
   <section class="sect" id="recS"><h2>Fans also liked</h2><div id="recRow"><p class="status">Loading…</p></div></section>
   <p class="small muted" style="padding-block:20px" id="malLink"></p></main>`;
   $('#vaLang').value=prefs.va;
   hero(base,null);mineBox(id);bindAdd($('#recRow'));
   if(typeof id!=='number'&&!/^al\d+$/.test(id)){$('#castS').hidden=$('#recS').hidden=true;return}
+  bindAdd($('#woS'));
   let full=null,chars=[];
   try{
     const j=await gql(`query($id:Int,$idMal:Int){Media(id:$id,idMal:$idMal,type:ANIME){${F} siteUrl description(asHtml:false) duration startDate{year month day} endDate{year month day} nextAiringEpisode{episode airingAt timeUntilAiring} airingSchedule(notYetAired:true,perPage:50){nodes{episode airingAt}} rankings{rank type allTime context}
@@ -387,6 +404,7 @@ async function vAnime(id,t){
   hero(m,full);mineBox(id);
   const syn=new DOMParser().parseFromString(String(full.description||'').replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent.trim();
   if(syn){$('#syn').textContent=syn;$('#synS').hidden=false}
+  watchOrder(full,id,t);
   $('#malLink').innerHTML=(full.idMal?`<a href="https://myanimelist.net/anime/${+full.idMal}" target="_blank" rel="noopener">Open on MyAnimeList</a> · `:'')+`<a href="https://anilist.co/anime/${+full.id}" target="_blank" rel="noopener">Open on AniList</a> · Data from AniList.`;
   chars=(full.characters?.edges||[]);
   const roleL={MAIN:'Main',SUPPORTING:'Supporting',BACKGROUND:'Background'};
@@ -407,6 +425,59 @@ async function vAnime(id,t){
   const r=(full.recommendations?.nodes||[]).filter(x=>x.mediaRecommendation&&!x.mediaRecommendation.isAdult&&x.rating>0).map(x=>({...fromA(x.mediaRecommendation),votes:x.rating}));
   $('#recRow').innerHTML=r.length?`<div class="row">${r.map(m=>posterCard(m,`<span class="small muted">${esc(m.votes)} fans</span>`)).join('')}</div>`:'<p class="status">No recommendations yet.</p>';
 }
+/* ---------- watch order: franchise timeline by release date ---------- */
+const RELL={PREQUEL:'Prequel',SEQUEL:'Sequel',SIDE_STORY:'Side story',SPIN_OFF:'Spin-off',PARENT:'Main story',ALTERNATIVE:'Alternative version',SUMMARY:'Recap',COMPILATION:'Compilation',OTHER:'Related'};
+const EXTRA=new Set(['SIDE_STORY','SPIN_OFF','PARENT','ALTERNATIVE','SUMMARY','COMPILATION']);
+let woShowAll=false;
+async function watchOrder(full,curId,t){
+  const sect=$('#woS');if(!sect)return;
+  const nodes=new Map(),main=new Set([full.id]),extra=new Map();
+  nodes.set(full.id,full);
+  let frontier=[full.id],rounds=0;
+  const RQ=`query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id relations{edges{relationType(version:2) node{type ${F} startDate{year month day}}}}}}}`;
+  try{
+    while(frontier.length&&rounds<8&&main.size<40){
+      rounds++;
+      const j=await gql(RQ,{ids:frontier});if(t!==tok)return;
+      const next=[];
+      for(const m of j.Page?.media||[])for(const e of m.relations?.edges||[]){
+        const n=e.node;if(!n||n.type!=='ANIME'||n.isAdult)continue;
+        if(!nodes.has(n.id))nodes.set(n.id,n);
+        if(e.relationType==='PREQUEL'||e.relationType==='SEQUEL'){if(!main.has(n.id)){main.add(n.id);next.push(n.id);extra.delete(n.id)}}
+        else if(EXTRA.has(e.relationType)&&!main.has(n.id)&&!extra.has(n.id))extra.set(n.id,e.relationType);
+      }
+      frontier=next;
+    }
+  }catch(e){if(t===tok){$('#wo').innerHTML=`<p class="status">${esc(errMsg(e))}</p>`;sect.hidden=false}return}
+  const dk=n=>{const d=n.startDate||{};return d.year?d.year*10000+(d.month||12)*100+(d.day||28):99999999};
+  const items=[...main].map(i=>({n:nodes.get(i),main:true})).concat([...extra].map(([i,r])=>({n:nodes.get(i),main:false,rel:r}))).filter(x=>x.n).sort((a,b)=>dk(a.n)-dk(b.n)||(a.n.id-b.n.id));
+  if(items.length<2){sect.hidden=true;return}
+  sect.hidden=false;
+  const curKey=dk(full);
+  const draw=()=>{
+    const shown=items.filter(x=>x.main||woShowAll||x.n.id===full.id);
+    const extras=items.filter(x=>!x.main).length;
+    let no=0;
+    $('#woInfo').textContent=`Release order · ${items.filter(x=>x.main).length} in the main story`;
+    $('#wo').innerHTML=`<ol class="wo">${shown.map(x=>{
+      const m=fromA(x.n);metaCache[m.id]=m;
+      const cur=x.n.id===full.id,on=list[m.id];
+      if(x.main)no++;
+      const lab=cur?'You are here':x.main?(dk(x.n)<curKey||(dk(x.n)===curKey&&x.n.id<full.id)?'Watch before':'Watch after'):RELL[x.rel]||'Related';
+      const d=x.n.startDate||{};
+      const when=d.year?(d.month?new Date(d.year,d.month-1,1).toLocaleDateString(undefined,{month:'short',year:'numeric'}):String(d.year)):'TBA';
+      const st=STAT[x.n.status]&&x.n.status!=='FINISHED'?STAT[x.n.status]:'';
+      const acts=cur?'':on?(on.status==='completed'?'<span class="small muted">Completed ✓</span>':`<div class="acts"><span class="small muted">${esc(SL[on.status])}</span><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`):`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`;
+      return `<li class="${cur?'cur':''}${x.main?'':' ex'}"><span class="dot">${x.main?no:''}</span>
+        <a class="wo-c" href="#/anime/${esc(m.id)}">${url(m.thumb||m.img)?`<img src="${esc(m.thumb||m.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(m.title,'ph')}
+        <div><span class="wo-l">${esc(lab)}</span><b>${esc(m.title)}</b><span class="small muted">${esc([when,m.type,m.total?m.total+' eps':'',st].filter(Boolean).join(' · '))}</span></div></a>
+        ${acts}</li>`}).join('')}</ol>
+    ${extras?`<button type="button" class="sec" id="woMore" style="margin-top:10px">${woShowAll?'Hide':'Show'} side stories &amp; specials (${extras})</button>`:''}`;
+    $('#woMore')?.addEventListener('click',()=>{woShowAll=!woShowAll;draw()});
+  };
+  draw();
+}
+
 /* ---------- share a show ---------- */
 async function shareShow(m,full){
   const link=location.origin+location.pathname+'#/anime/'+encodeURIComponent(m.id);
