@@ -64,6 +64,16 @@ a.chip{color:var(--ink)}
 .pc{text-decoration:none;color:inherit;display:grid;gap:4px;align-content:start;position:relative}
 .pc img,.pc .ph{width:100%;aspect-ratio:225/320;object-fit:cover;border-radius:12px;background:var(--field)}
 .pc b{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.pc .st{position:absolute;top:6px;right:6px;font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px;background:rgb(0 0 0 / .72);color:#fff}
+.pc .st-air{background:var(--red);color:var(--on)}
+.pc .st-up{background:#fff;color:#17141c}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;line-height:18px;vertical-align:1px;background:var(--field);color:var(--mute);border:1px solid var(--line)}
+.pill.st-air{background:var(--red);color:var(--on);border-color:var(--red)}
+.pill.st-up{background:var(--pink);color:var(--red);border-color:transparent}
+.swipe-l{animation:swl .22s ease-out}.swipe-r{animation:swr .22s ease-out}
+@keyframes swl{from{opacity:.2;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes swr{from{opacity:.2;transform:translateX(-40px)}to{opacity:1;transform:none}}
+.swhint{font-size:13px;color:var(--mute);text-align:center;margin:0 0 4px}
 .pc .badge{position:absolute;top:6px;left:6px;background:rgb(0 0 0 / .72);color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:2px 7px}
 .pc .why{font-size:12px;color:var(--mute);line-height:1.35}
 .pc .acts{display:flex;gap:4px}
@@ -298,6 +308,18 @@ function vList(){
   $('#lq').addEventListener('input',e=>{lq=e.target.value;grid()});
   $('#sort').addEventListener('change',e=>{prefs.sorts={...(prefs.sorts||{}),[filter]:e.target.value};store.set('at.prefs',prefs);grid()});
   $('#grid').addEventListener('click',e=>{const b=e.target.closest('[data-inc]');if(b){e.preventDefault();logEp(b.dataset.inc)}});
+  $('#chips').querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'center',block:'nearest'});
+  if(!prefs.swiped)$('#grid').insertAdjacentHTML('beforebegin','<p class="swhint">Swipe left or right to switch lists</p>');
+  const main=app.querySelector('main');let sx=0,sy=0,st=0,ok=false;
+  main.addEventListener('touchstart',e=>{const t=e.touches[0];ok=e.touches.length===1&&!e.target.closest('.chips,input,select,textarea,.row');sx=t.clientX;sy=t.clientY;st=Date.now()},{passive:true});
+  main.addEventListener('touchend',e=>{
+    if(!ok)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+    if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.8||Date.now()-st>700)return;
+    const order=[...ST,'all'],i=order.indexOf(filter),j=i+(dx<0?1:-1);
+    if(j<0||j>=order.length)return;
+    filter=order[j];if(!prefs.swiped){prefs.swiped=1;store.set('at.prefs',prefs)}
+    vList();window.scrollTo(0,0);$('#grid').classList.add(dx<0?'swipe-l':'swipe-r');
+  },{passive:true});
   grid();
 }
 function grid(){
@@ -314,7 +336,7 @@ function grid(){
     const done=x.total&&x.ep>=x.total,pct=x.total?Math.min(100,x.ep/x.total*100):0;
     return `<a class="card" href="#/anime/${esc(x.id)}">${img(x.thumb||x.img,x.title)}
     <div><h3>${esc(x.title)}</h3><div class="meta">${esc([x.type,x.year,x.total?x.total+' eps':'',x.score?'★ '+x.score:'',sortFor(filter)==='c'&&x.mal?'Community '+(+x.mal).toFixed(1):'',sortFor(filter)==='pop'&&x.pop?x.pop.toLocaleString()+' members':''].filter(Boolean).join(' · '))}</div>
-    <div class="meta">${esc(SL[x.status])} · ep ${esc(x.ep||0)}${x.total?' / '+esc(x.total):''}</div>${x.total?`<div class="prog"><i style="width:${pct}%"></i></div>`:''}</div>
+    <div class="meta">${esc(SL[x.status])} · ep ${esc(x.ep||0)}${x.total?' / '+esc(x.total):''} ${airTag(x,'pill')}</div>${x.total?`<div class="prog"><i style="width:${pct}%"></i></div>`:''}</div>
     ${x.status!=='completed'&&!done?`<button type="button" class="inc" data-inc="${esc(x.id)}" aria-label="Log next episode of ${esc(x.title)}">+1</button>`:'<span></span>'}</a>`}).join('');
 }
 function logEp(id){
@@ -351,11 +373,13 @@ async function showTop(t){
   }catch(e){if(t===tok)box.innerHTML=''}
 }
 const metaCache={};
+const AIRT={'Finished airing':['Finished','fin'],'Airing now':['Airing','air'],'Not yet aired':['Upcoming','up'],'On hiatus':['Hiatus','fin'],'Cancelled':['Cancelled','fin']};
+const airTag=(m,cls='st')=>{const t=AIRT[m.airing];return t?`<span class="${cls} st-${t[1]}">${t[0]}</span>`:''};
 async function airing(){const j=await gql(`{Page(perPage:30){media(type:ANIME,status:RELEASING,isAdult:false,sort:POPULARITY_DESC){${F}}}}`);return(j.Page?.media||[]).map(fromA)}
 function posterCard(m,extra=''){
   metaCache[m.id]=m;const on=list[m.id];
   return `<div class="pc"><a href="#/anime/${esc(m.id)}" style="text-decoration:none;color:inherit;display:grid;gap:4px">${url(m.img||m.thumb)?`<img src="${esc(m.img||m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(m.title,'ph')}
-  ${m.mal?`<span class="badge">★ ${esc((+m.mal).toFixed(1))}</span>`:''}<b>${esc(m.title)}</b>
+  ${m.mal?`<span class="badge">★ ${esc((+m.mal).toFixed(1))}</span>`:''}${airTag(m)}<b>${esc(m.title)}</b>
   <span class="small muted">${esc([m.type,m.year,m.total?m.total+' eps':''].filter(Boolean).join(' · '))}</span></a>${extra}
   ${on?(on.status==='completed'?`<span class="small muted">Completed ✓</span>`:`<div class="acts"><span class="small muted" style="align-self:center;flex:1">${esc(SL[on.status])}</span><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`):`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`}</div>`;
 }
@@ -400,7 +424,7 @@ async function vAnime(id,t){
     if(t!==tok)return;full=j.Media;
   }catch(e){if(t===tok){$('#hero').insertAdjacentHTML('beforeend',`<p class="status">${esc(errMsg(e))}</p>`);$('#cast').innerHTML='';$('#recRow').innerHTML=''}return}
   const m=fromA(full);metaCache[id]=m;
-  if(list[id]){list[id]=mergeMeta(list[id],m);list[id].tags=m.tags;list[id].pop=m.pop||0;persist()}
+  if(list[id]){list[id]=mergeMeta(list[id],m);list[id].tags=m.tags;list[id].pop=m.pop||0;list[id].airing=m.airing;list[id].airChk=Date.now();persist()}
   hero(m,full);mineBox(id);
   const syn=new DOMParser().parseFromString(String(full.description||'').replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent.trim();
   if(syn){$('#syn').textContent=syn;$('#synS').hidden=false}
@@ -612,7 +636,7 @@ function vDiscover(t){
   <p class="small muted" style="margin:0">${seeds.length||tt?'Shows that match the genres and themes you watch most, plus what fans of your favourites also liked.':'Finish or start watching a few shows to get picks here.'}</p><div id="fy"></div></section>
   <section class="sect"><h2>Airing now, for your taste</h2><p class="small muted" style="margin:0">Currently airing shows not on your list${tt?', ranked by how well they match your taste':', by average score'}.</p><div id="season"><p class="status">Loading…</p></div></section>
   <section class="sect"><h2>Up next from your plan</h2><p class="small muted" style="margin:0">Your Plan to watch list${tt?', ranked by fit to your taste':''}.</p>
-  <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(x.title)}</b><div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'Score '+(+x.mal).toFixed(1):''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f,tt)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
+  <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(x.title)}</b> ${airTag(x,'pill')}<div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'Score '+(+x.mal).toFixed(1):''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f,tt)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
   <div style="height:20px"></div></main>`;
   const el=app.querySelector('main');bindAdd(el);
   el.addEventListener('click',e=>{const b=e.target.closest('[data-hide]');if(!b)return;const m=metaCache[b.dataset.hide];hidden[b.dataset.hide]=m?.title||1;store.set('at.hidden',hidden);b.closest('.pc').remove();toast('Hidden '+(m?.title||''))});
@@ -839,7 +863,7 @@ async function malSync(first){
     if(bits.length||first)setTimeout(()=>malNote(''),5000);
     if(location.hash.startsWith('#/list')||!location.hash)grid();
     if(location.hash.startsWith('#/settings'))vSettings();
-    if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined)))enrich();
+    if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined||((x.airing==='Airing now'||x.airing==='Not yet aired')&&Date.now()-(x.airChk||0)>864e5))))enrich();
   }catch(e){
     malBusy=false;
     malNote(e.message==='signed out'?'MyAnimeList signed you out. Sign in again in settings.':'Could not sync with MyAnimeList right now. Your changes are saved and will sync later.');
@@ -958,17 +982,17 @@ async function importFile(e){
 let enriching=false;
 async function enrich(){
   if(enriching)return;enriching=true;
-  const todo=()=>all().filter(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined));
+  const todo=()=>all().filter(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined||((x.airing==='Airing now'||x.airing==='Not yet aired')&&Date.now()-(x.airChk||0)>864e5)));
   const total=todo().length;let fails=0;const bn=$('#banner');
   while(true){
     const batch=todo().slice(0,50);if(!batch.length)break;
     if(!navigator.onLine){bn.textContent='Offline. Covers will finish loading when you reconnect.';bn.hidden=false;await sleep(5000);continue}
     while(fg>0)await sleep(400);
-    bn.textContent=`Updating show details… ${total-todo().length} of ${total}`;bn.hidden=false;
+    if(total>5){bn.textContent=`Updating show details… ${total-todo().length} of ${total}`;bn.hidden=false}
     try{
       const j=await gql(`query($ids:[Int]){Page(perPage:50){media(idMal_in:$ids,type:ANIME){${F}}}}`,{ids:batch.map(x=>x.id)},true);
       const got=new Set();
-      for(const m of j.Page?.media||[]){const it=list[m.idMal];if(it){const fm=fromA(m);list[m.idMal]=mergeMeta(it,{...fm,title:it.title||fm.title});list[m.idMal].tags=fm.tags;list[m.idMal].pop=fm.pop||0;got.add(m.idMal)}}
+      for(const m of j.Page?.media||[]){const it=list[m.idMal];if(it){const fm=fromA(m);list[m.idMal]=mergeMeta(it,{...fm,title:it.title||fm.title});list[m.idMal].tags=fm.tags;list[m.idMal].pop=fm.pop||0;list[m.idMal].airing=fm.airing;list[m.idMal].total=fm.total||list[m.idMal].total;list[m.idMal].airChk=Date.now();got.add(m.idMal)}}
       for(const x of batch)if(!got.has(x.id)&&list[x.id])list[x.id].noData=1;
       persist();fails=0;
     }catch(e){if(++fails>4){bn.textContent='Could not load all covers right now. Open Stats to try again later.';await sleep(4000);break}await sleep(5000)}
@@ -981,7 +1005,7 @@ async function enrich(){
 applyTheme();
 route();
 if(mal&&!location.hash.startsWith('#/malauth'))setTimeout(()=>malSync(),1500);
-if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined)))enrich();
+if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined||((x.airing==='Airing now'||x.airing==='Not yet aired')&&Date.now()-(x.airChk||0)>864e5))))enrich();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.storage?.persist?.()}catch{}
 }
