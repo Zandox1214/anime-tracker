@@ -155,6 +155,10 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
 .wo .acts{grid-column:2;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .wo .acts button{min-height:36px;padding:0 12px;font-size:13px}
 .wo li>.small{grid-column:2;margin-top:6px}
+.wtw{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:8px;margin-top:10px}
+.wtw a{display:grid;grid-template-columns:12px minmax(0,1fr);column-gap:10px;align-items:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:56px}
+.wtw .wdot{width:12px;height:12px;border-radius:50%;grid-row:span 2}
+.wtw b{font-size:15px}
 .air-box{margin-top:10px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
 .air-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .air-st{font-weight:700;font-size:14px;border-radius:999px;padding:4px 12px;background:var(--field)}
@@ -406,7 +410,7 @@ function bindAdd(el){
 async function vAnime(id,t){
   id=/^\d+$/.test(id)?+id:/^al\d+$/.test(id)?id:String(id);
   const mine=list[id],base=mine||metaCache[id]||{id,title:'Loading…'};
-  app.innerHTML=`<main class="wrap"><div id="hero"></div><div id="minebox"></div>
+  app.innerHTML=`<main class="wrap"><div id="hero"></div><div id="minebox"></div><section class="sect" id="wtwS" hidden><h2>Where to watch</h2><div id="wtw"></div></section>
   <section class="sect" id="synS" hidden><h2>Synopsis</h2><p class="syn" id="syn"></p></section>
   <section class="sect" id="woS" hidden><div class="sh"><h2>Watch order</h2><span class="small muted" id="woInfo"></span></div><div id="wo"><p class="status">Loading the franchise…</p></div></section>
   <section class="sect" id="castS"><div class="sh"><h2>Characters &amp; voice actors</h2><select id="vaLang" aria-label="Voice actor language" style="width:auto"><option>Japanese</option><option>English</option><option value="any">Any</option></select></div><div id="cast"><p class="status">Loading cast…</p></div></section>
@@ -418,7 +422,7 @@ async function vAnime(id,t){
   bindAdd($('#woS'));
   let full=null,chars=[];
   try{
-    const j=await gql(`query($id:Int,$idMal:Int){Media(id:$id,idMal:$idMal,type:ANIME){${F} siteUrl description(asHtml:false) duration startDate{year month day} endDate{year month day} nextAiringEpisode{episode airingAt timeUntilAiring} airingSchedule(notYetAired:true,perPage:50){nodes{episode airingAt}} rankings{rank type allTime context}
+    const j=await gql(`query($id:Int,$idMal:Int){Media(id:$id,idMal:$idMal,type:ANIME){${F} siteUrl externalLinks{site url type language} description(asHtml:false) duration startDate{year month day} endDate{year month day} nextAiringEpisode{episode airingAt timeUntilAiring} airingSchedule(notYetAired:true,perPage:50){nodes{episode airingAt}} rankings{rank type allTime context}
       characters(sort:[ROLE,RELEVANCE,ID],perPage:50){edges{role node{name{full} image{medium}} ja:voiceActors(language:JAPANESE){name{full} image{medium}} en:voiceActors(language:ENGLISH){name{full} image{medium}}}}
       recommendations(sort:RATING_DESC,perPage:16){nodes{rating mediaRecommendation{${F}}}}}}`,byId(id));
     if(t!==tok)return;full=j.Media;
@@ -428,6 +432,7 @@ async function vAnime(id,t){
   hero(m,full);mineBox(id);
   const syn=new DOMParser().parseFromString(String(full.description||'').replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent.trim();
   if(syn){$('#syn').textContent=syn;$('#synS').hidden=false}
+  whereToWatch(full);
   watchOrder(full,id,t);
   $('#malLink').innerHTML=(full.idMal?`<a href="https://myanimelist.net/anime/${+full.idMal}" target="_blank" rel="noopener">Open on MyAnimeList</a> · `:'')+`<a href="https://anilist.co/anime/${+full.id}" target="_blank" rel="noopener">Open on AniList</a> · Data from AniList.`;
   chars=(full.characters?.edges||[]);
@@ -449,6 +454,22 @@ async function vAnime(id,t){
   const r=(full.recommendations?.nodes||[]).filter(x=>x.mediaRecommendation&&!x.mediaRecommendation.isAdult&&x.rating>0).map(x=>({...fromA(x.mediaRecommendation),votes:x.rating}));
   $('#recRow').innerHTML=r.length?`<div class="row">${r.map(m=>posterCard(m,`<span class="small muted">${esc(m.votes)} fans</span>`)).join('')}</div>`:'<p class="status">No recommendations yet.</p>';
 }
+/* ---------- where to watch (official services only) ---------- */
+const SVC={crunchyroll:'#f47521',netflix:'#e50914',hidive:'#00aeef','amazon prime video':'#00a8e1','disney plus':'#113ccf','hulu':'#1ce783','bilibili tv':'#00a1d6','muse asia':'#d81e2a','ani-one asia':'#f5a623'};
+function whereToWatch(full){
+  const box=$('#wtw');if(!box)return;
+  const q=encodeURIComponent(full.title?.english||full.title?.romaji||'');
+  const off=(full.externalLinks||[]).filter(l=>l.type==='STREAMING'&&url(l.url));
+  const seen=new Set(),links=[];
+  for(const l of off){const k=l.site.toLowerCase();if(seen.has(k))continue;seen.add(k);links.push({name:l.site,href:l.url,note:l.language&&l.language!=='English'?l.language:'Official page',c:SVC[k]})}
+  if(!seen.has('crunchyroll'))links.push({name:'Crunchyroll',href:'https://www.crunchyroll.com/search?q='+q,note:'Search',c:SVC.crunchyroll});
+  if(!seen.has('netflix'))links.push({name:'Netflix',href:'https://www.netflix.com/search?q='+q,note:'Search',c:SVC.netflix});
+  links.push({name:'JustWatch',href:'https://www.justwatch.com/ae/search?q='+q,note:'All legal services in your country',c:'#ffd400'});
+  box.innerHTML=`<div class="wtw">${links.map(l=>`<a href="${esc(l.href)}" target="_blank" rel="noopener"><span class="wdot" style="background:${esc(l.c||'var(--mute)')}"></span><b>${esc(l.name)}</b><span class="small muted">${esc(l.note)}</span></a>`).join('')}</div>
+  <p class="small muted" style="margin:8px 0 0">${off.length?'Official pages come from AniList. ':''}Availability depends on your region.</p>`;
+  $('#wtwS').hidden=false;
+}
+
 /* ---------- watch order: franchise timeline by release date ---------- */
 const RELL={PREQUEL:'Prequel',SEQUEL:'Sequel',SIDE_STORY:'Side story',SPIN_OFF:'Spin-off',PARENT:'Main story',ALTERNATIVE:'Alternative version',SUMMARY:'Recap',COMPILATION:'Compilation',OTHER:'Related'};
 const EXTRA=new Set(['SIDE_STORY','SPIN_OFF','PARENT','ALTERNATIVE','SUMMARY','COMPILATION']);
