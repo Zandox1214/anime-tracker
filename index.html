@@ -167,6 +167,14 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
 .mextra{display:grid;gap:10px}
 .mextra[hidden]{display:none}
 .more{justify-self:start;min-height:36px;padding:0 4px;color:var(--red);font-size:14px}
+.rel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.rel-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.rel ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px;font-size:15px}
+.wn{position:fixed;inset:0;z-index:30;background:rgb(0 0 0 / .55);display:grid;place-items:end center;padding:12px}
+.wn-c{background:var(--bg);border-radius:20px;padding:18px;width:min(520px,100%);max-height:80vh;overflow:auto;display:grid;gap:4px}
+.wn-c h2{font-size:22px}
+.wn-c .pri{margin-top:10px}
+@media(min-width:700px){.wn{place-items:center}}
 .air-box{margin-top:10px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
 .air-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .air-st{font-weight:700;font-size:14px;border-radius:999px;padding:4px 12px;background:var(--field)}
@@ -924,6 +932,34 @@ function bindMal(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mal&&Date.now()-(mal.last||0)>120000)malSync()});
 
+/* ---------- what's new ---------- */
+/*CHANGES*/const CHANGES=[{"v": "1.9", "date": "2026-12-29", "title": "Icons, tidier list box, English titles", "items": ["Where to watch now shows each service's icon (Crunchyroll, Netflix, Prime Video and more).", "The \"your list\" box on a show's page shows only Status, Score and Episodes. Tap More for dates, notes and Remove.", "New setting: show anime titles in Japanese (Romaji) or English.", "What's new: this panel, plus a changelog on GitHub."]}, {"v": "1.8", "date": "2026-12-29", "title": "Where to watch", "items": ["Every show's page lists where to stream it: official pages from AniList, Crunchyroll and Netflix search, and JustWatch for every legal service in your country."]}, {"v": "1.7", "date": "2026-12-28", "title": "Airing tags and swiping", "items": ["Posters and list rows are tagged Airing, Finished or Upcoming.", "Swipe left or right on My list to switch between Watching, Plan to watch, Completed and the other lists.", "Airing and upcoming shows refresh their status once a day."]}, {"v": "1.6", "date": "2026-12-20", "title": "Watch order", "items": ["Each show's page has a release-order timeline of its prequels, sequels and side stories, with + Plan and ✓ Done on every entry."]}, {"v": "1.5", "date": "2026-12-15", "title": "Share", "items": ["Share button on every show's page sends a short summary and a link that opens the show in the app."]}, {"v": "1.4", "date": "2026-12-14", "title": "Stats tweaks", "items": ["Stats ranks genres by how many shows you've watched in each.", "Removed mean score from the My list header.", "Updates now show up as soon as you reopen the app."]}, {"v": "1.3", "date": "2026-12-12", "title": "Smarter picks and airing info", "items": ["Recommendations learn from the genres and themes you actually watch; scores only add to it.", "Sort each list by most popular, community score, newest, recently finished and more.", "✓ Done button on posters to mark a show completed in one tap.", "Airing panel on show pages: episodes out, episodes left and a countdown to the next one.", "Header logo, and a neutral phone navigation bar."]}, {"v": "1.2", "date": "2026-12-12", "title": "MyAnimeList sync", "items": ["Sign in with MyAnimeList to keep your list in sync both ways."]}, {"v": "1.1", "date": "2026-12-12", "title": "Seasons and appearance", "items": ["Seasons tab: this season, last season, next season and any season back to 1970.", "Theme colours, light or dark mode, and six font styles.", "Import the MyAnimeList .xml.gz export directly, with no unzipping."]}, {"v": "1.0", "date": "2026-12-12", "title": "First release", "items": ["Your anime list with episode logging, scores and notes.", "Search with covers, scores, characters and voice actors.", "Discover picks, Stats, MyAnimeList import, backups and offline use.", "Installs on Android and iPhone home screens."]}];/*END*/
+const APP_VERSION=CHANGES[0].v;
+const fmtRel=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+const relHTML=c=>`<div class="rel"><div class="rel-h"><b>v${esc(c.v)} · ${esc(c.title)}</b><span class="small muted">${esc(fmtRel(c.date))}</span></div><ul>${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`;
+function newsSection(){
+  return `<section class="sect"><div class="sh"><h2>What's new</h2><span class="small muted">Version ${esc(APP_VERSION)}</span></div>
+  <div id="news">${CHANGES.slice(0,2).map(relHTML).join('')}</div>
+  <div class="drow"><button type="button" class="sec" id="newsAll">Show all versions</button><a class="sec filebtn" style="text-decoration:none" href="https://github.com/Zandox1214/anime-tracker/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog on GitHub</a></div></section>`;
+}
+function bindNews(){
+  let all=false;$('#newsAll')?.addEventListener('click',()=>{all=!all;$('#news').innerHTML=(all?CHANGES:CHANGES.slice(0,2)).map(relHTML).join('');$('#newsAll').textContent=all?'Show fewer':'Show all versions'});
+}
+function whatsNewPopup(){
+  const seen=prefs.seenVer;
+  const returning=seen||Object.keys(list).length||prefs.theme||prefs.sorts;
+  if(seen===APP_VERSION)return;
+  prefs.seenVer=APP_VERSION;store.set('at.prefs',prefs);
+  if(!returning)return;
+  const fresh=(seen?CHANGES.filter(c=>c.v.localeCompare(seen,undefined,{numeric:true})>0):CHANGES.slice(0,1)).slice(0,3);
+  if(!fresh.length)return;
+  const d=document.createElement('div');d.className='wn';d.setAttribute('role','dialog');d.setAttribute('aria-label',"What's new");
+  d.innerHTML=`<div class="wn-c"><h2>What's new in v${esc(APP_VERSION)}</h2>${fresh.map(relHTML).join('')}<button type="button" class="pri" id="wnOk">Got it</button></div>`;
+  document.body.append(d);
+  const close=()=>d.remove();
+  d.querySelector('#wnOk').addEventListener('click',close);d.addEventListener('click',e=>{if(e.target===d)close()});
+}
+
 /* ---------- appearance ---------- */
 const COLORS=[['#e3263a','Red'],['#ec4899','Pink'],['#f97316','Orange'],['#eab308','Gold'],['#16a34a','Green'],['#0d9488','Teal'],['#2563eb','Blue'],['#6366f1','Indigo'],['#475569','Slate']];
 const FONTS={
@@ -957,6 +993,7 @@ function vSettings(){
   <section class="sect"><h2>Anime titles</h2><p class="small muted" style="margin:0">How show names appear across the app. If a show has no English title, the Japanese one is used.</p><div class="seg" id="tlang">${[['romaji','Japanese (Romaji)'],['en','English']].map(([k,l])=>`<button type="button" class="chip" data-t="${k}" aria-pressed="${(prefs.titleLang||'romaji')===k}">${l}</button>`).join('')}</div><p class="small muted" id="tlEx" style="margin:8px 0 0"></p></section>
   <section class="sect"><h2>Light or dark</h2><div class="seg" id="mode">${[['auto','Match phone'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" class="chip" data-m="${k}" aria-pressed="${(th.mode||'auto')===k}">${l}</button>`).join('')}</div></section>
   <section class="sect"><h2>Font</h2><div class="fonts" id="fonts">${Object.entries(FONTS).map(([k,f])=>`<button type="button" data-f="${k}" aria-pressed="${(th.font||'poster')===k}"><b style="font-family:${f.d},sans-serif;font-weight:${f.w||400}">${f.n}</b><span style="font-family:${f.b},sans-serif">Sousou no Frieren · 28 eps</span></button>`).join('')}</div></section>
+${newsSection()}
   <section class="sect"><button type="button" class="sec" id="reset">Reset to default</button></section><div style="height:20px"></div></main>`;
   $('#sw').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setTheme({color:b.dataset.c})});
   $('#cc').addEventListener('change',e=>setTheme({color:e.target.value}));
@@ -964,7 +1001,7 @@ function vSettings(){
   $('#tlang').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;prefs.titleLang=b.dataset.t;store.set('at.prefs',prefs);localStorage.removeItem('at.foryou');vSettings()});
   $('#mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setTheme({mode:b.dataset.m})});
   $('#fonts').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b)setTheme({font:b.dataset.f})});
-  bindMal();
+  bindMal();bindNews();
   $('#reset').addEventListener('click',()=>{prefs.theme={};store.set('at.prefs',prefs);applyTheme();vSettings()});
 }
 
@@ -1043,6 +1080,7 @@ async function enrich(){
 
 /* ---------- start ---------- */
 applyTheme();
+setTimeout(whatsNewPopup,800);
 route();
 if(mal&&!location.hash.startsWith('#/malauth'))setTimeout(()=>malSync(),1500);
 if(all().some(x=>typeof x.id==='number'&&!x.noData&&(!x.img||!x.tags||x.pop===undefined||((x.airing==='Airing now'||x.airing==='Not yet aired')&&Date.now()-(x.airChk||0)>864e5))))enrich();
