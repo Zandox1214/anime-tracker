@@ -156,9 +156,17 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
 .wo .acts button{min-height:36px;padding:0 12px;font-size:13px}
 .wo li>.small{grid-column:2;margin-top:6px}
 .wtw{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:8px;margin-top:10px}
-.wtw a{display:grid;grid-template-columns:12px minmax(0,1fr);column-gap:10px;align-items:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:56px}
-.wtw .wdot{width:12px;height:12px;border-radius:50%;grid-row:span 2}
+.wtw a{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:10px;align-items:center;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:56px}
+.wtw .wdot{width:24px;height:24px;border-radius:6px;grid-row:span 2;background:var(--field)}
+.wtw .wico{width:24px;height:24px;border-radius:6px;grid-row:span 2;object-fit:contain;background:#fff}
 .wtw b{font-size:15px}
+.mine3{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.7fr) minmax(0,1.5fr);gap:8px}
+.mine3 select{padding:8px 6px}
+.mine3 .step{grid-template-columns:36px minmax(0,1fr) 36px;gap:4px}
+@media(max-width:380px){.mine3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mine3 label:last-child{grid-column:1/-1}}
+.mextra{display:grid;gap:10px}
+.mextra[hidden]{display:none}
+.more{justify-self:start;min-height:36px;padding:0 4px;color:var(--red);font-size:14px}
 .air-box{margin-top:10px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
 .air-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .air-st{font-weight:700;font-size:14px;border-radius:999px;padding:4px 12px;background:var(--field)}
@@ -332,22 +340,22 @@ function grid(){
   const q=norm(lq);
   let a=all().filter(x=>(filter==='all'||x.status===filter)&&(!q||norm(x.title+' '+x.en).includes(q)));
   const pr=x=>x.total?x.ep/x.total:0;
-  const tb=(p,r)=>p.title.localeCompare(r.title);
+  const tb=(p,r)=>TT(p).localeCompare(TT(r));
   const S={s:(p,r)=>(r.score||0)-(p.score||0)||tb(p,r),c:(p,r)=>(r.mal||0)-(p.mal||0)||tb(p,r),pop:(p,r)=>(r.pop||0)-(p.pop||0)||tb(p,r),t:tb,p:(p,r)=>pr(r)-pr(p)||tb(p,r),u:(p,r)=>(r.u||0)-(p.u||0),y:(p,r)=>(r.year||0)-(p.year||0)||tb(p,r),f:(p,r)=>(r.end||'').localeCompare(p.end||'')||(r.u||0)-(p.u||0)};
   a.sort(S[sortFor(filter)]||S.u);
   if(!a.length){g.innerHTML='<p class="muted" style="grid-column:1/-1">Nothing here.</p>';return}
   g.innerHTML=a.map(x=>{
     const done=x.total&&x.ep>=x.total,pct=x.total?Math.min(100,x.ep/x.total*100):0;
     return `<a class="card" href="#/anime/${esc(x.id)}">${img(x.thumb||x.img,x.title)}
-    <div><h3>${esc(x.title)}</h3><div class="meta">${esc([x.type,x.year,x.total?x.total+' eps':'',x.score?'★ '+x.score:'',sortFor(filter)==='c'&&x.mal?'Community '+(+x.mal).toFixed(1):'',sortFor(filter)==='pop'&&x.pop?x.pop.toLocaleString()+' members':''].filter(Boolean).join(' · '))}</div>
+    <div><h3>${esc(TT(x))}</h3><div class="meta">${esc([x.type,x.year,x.total?x.total+' eps':'',x.score?'★ '+x.score:'',sortFor(filter)==='c'&&x.mal?'Community '+(+x.mal).toFixed(1):'',sortFor(filter)==='pop'&&x.pop?x.pop.toLocaleString()+' members':''].filter(Boolean).join(' · '))}</div>
     <div class="meta">${esc(SL[x.status])} · ep ${esc(x.ep||0)}${x.total?' / '+esc(x.total):''} ${airTag(x,'pill')}</div>${x.total?`<div class="prog"><i style="width:${pct}%"></i></div>`:''}</div>
-    ${x.status!=='completed'&&!done?`<button type="button" class="inc" data-inc="${esc(x.id)}" aria-label="Log next episode of ${esc(x.title)}">+1</button>`:'<span></span>'}</a>`}).join('');
+    ${x.status!=='completed'&&!done?`<button type="button" class="inc" data-inc="${esc(x.id)}" aria-label="Log next episode of ${esc(TT(x))}">+1</button>`:'<span></span>'}</a>`}).join('');
 }
 function logEp(id){
   const x=list[id];if(!x)return;const prev={...x},n={...x};
   n.ep=(+n.ep||0)+1;if(n.status==='plan'||n.status==='on_hold')n.status='watching';if(!n.start)n.start=today();
-  let m=`${n.title}: episode ${n.ep}${n.total?' of '+n.total:''}`;
-  if(n.total&&n.ep>=n.total){n.ep=n.total;n.status='completed';n.end=n.end||today();m='Finished '+n.title+'!'}
+  let m=`${TT(n)}: episode ${n.ep}${n.total?' of '+n.total:''}`;
+  if(n.total&&n.ep>=n.total){n.ep=n.total;n.status='completed';n.end=n.end||today();m='Finished '+TT(n)+'!'}
   save(n);toast(m,()=>save(prev));grid();
 }
 
@@ -377,15 +385,17 @@ async function showTop(t){
   }catch(e){if(t===tok)box.innerHTML=''}
 }
 const metaCache={};
+const TT=m=>(prefs.titleLang==='en'&&m?.en)?m.en:(m?.title||'');
+const TALT=m=>prefs.titleLang==='en'&&m?.en?(m.title!==m.en?m.title:''):(m?.en&&m.en!==m.title?m.en:'');
 const AIRT={'Finished airing':['Finished','fin'],'Airing now':['Airing','air'],'Not yet aired':['Upcoming','up'],'On hiatus':['Hiatus','fin'],'Cancelled':['Cancelled','fin']};
 const airTag=(m,cls='st')=>{const t=AIRT[m.airing];return t?`<span class="${cls} st-${t[1]}">${t[0]}</span>`:''};
 async function airing(){const j=await gql(`{Page(perPage:30){media(type:ANIME,status:RELEASING,isAdult:false,sort:POPULARITY_DESC){${F}}}}`);return(j.Page?.media||[]).map(fromA)}
 function posterCard(m,extra=''){
   metaCache[m.id]=m;const on=list[m.id];
   return `<div class="pc"><a href="#/anime/${esc(m.id)}" style="text-decoration:none;color:inherit;display:grid;gap:4px">${url(m.img||m.thumb)?`<img src="${esc(m.img||m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(m.title,'ph')}
-  ${m.mal?`<span class="badge">★ ${esc((+m.mal).toFixed(1))}</span>`:''}${airTag(m)}<b>${esc(m.title)}</b>
+  ${m.mal?`<span class="badge">★ ${esc((+m.mal).toFixed(1))}</span>`:''}${airTag(m)}<b>${esc(TT(m))}</b>
   <span class="small muted">${esc([m.type,m.year,m.total?m.total+' eps':''].filter(Boolean).join(' · '))}</span></a>${extra}
-  ${on?(on.status==='completed'?`<span class="small muted">Completed ✓</span>`:`<div class="acts"><span class="small muted" style="align-self:center;flex:1">${esc(SL[on.status])}</span><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`):`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`}</div>`;
+  ${on?(on.status==='completed'?`<span class="small muted">Completed ✓</span>`:`<div class="acts"><span class="small muted" style="align-self:center;flex:1">${esc(SL[on.status])}</span><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(TT(m))} completed">✓ Done</button></div>`):`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(TT(m))} completed">✓ Done</button></div>`}</div>`;
 }
 function bindAdd(el){
   el.addEventListener('click',e=>{
@@ -396,13 +406,13 @@ function bindAdd(el){
       const base=prev||mergeMeta({id:m.id,score:0,start:'',notes:''},m);
       const it={...base,status:'completed',ep:base.total||m.total||base.ep||0,end:base.end||today()};
       save(it);d.parentElement.outerHTML=`<span class="small muted">Completed ✓</span>`;
-      toast('Marked '+m.title+' completed',()=>prev?save(prev):remove(m.id));return;
+      toast('Marked '+TT(m)+' completed',()=>prev?save(prev):remove(m.id));return;
     }
     const b=e.target.closest('[data-add]');if(!b)return;
     const m=metaCache[b.dataset.add];if(!m||list[m.id])return;
     const it=mergeMeta({id:m.id,status:'plan',ep:0,score:0,start:'',end:'',notes:''},m);save(it);
     b.parentElement.outerHTML=`<span class="small muted">Plan to watch ✓</span>`;
-    toast('Added '+m.title,()=>remove(m.id));
+    toast('Added '+TT(m),()=>remove(m.id));
   });
 }
 
@@ -465,7 +475,9 @@ function whereToWatch(full){
   if(!seen.has('crunchyroll'))links.push({name:'Crunchyroll',href:'https://www.crunchyroll.com/search?q='+q,note:'Search',c:SVC.crunchyroll});
   if(!seen.has('netflix'))links.push({name:'Netflix',href:'https://www.netflix.com/search?q='+q,note:'Search',c:SVC.netflix});
   links.push({name:'JustWatch',href:'https://www.justwatch.com/ae/search?q='+q,note:'All legal services in your country',c:'#ffd400'});
-  box.innerHTML=`<div class="wtw">${links.map(l=>`<a href="${esc(l.href)}" target="_blank" rel="noopener"><span class="wdot" style="background:${esc(l.c||'var(--mute)')}"></span><b>${esc(l.name)}</b><span class="small muted">${esc(l.note)}</span></a>`).join('')}</div>
+  const fav=h=>{try{return 'https://www.google.com/s2/favicons?sz=64&domain='+new URL(h).hostname}catch{return ''}};
+  for(const l of links)l.ic=fav(l.href);
+  box.innerHTML=`<div class="wtw">${links.map(l=>`<a href="${esc(l.href)}" target="_blank" rel="noopener">${l.ic?`<img class="wico" src="${esc(l.ic)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'wdot'}))">`:'<span class="wdot"></span>'}<b>${esc(l.name)}</b><span class="small muted">${esc(l.note)}</span></a>`).join('')}</div>
   <p class="small muted" style="margin:8px 0 0">${off.length?'Official pages come from AniList. ':''}Availability depends on your region.</p>`;
   $('#wtwS').hidden=false;
 }
@@ -512,10 +524,10 @@ async function watchOrder(full,curId,t){
       const d=x.n.startDate||{};
       const when=d.year?(d.month?new Date(d.year,d.month-1,1).toLocaleDateString(undefined,{month:'short',year:'numeric'}):String(d.year)):'TBA';
       const st=STAT[x.n.status]&&x.n.status!=='FINISHED'?STAT[x.n.status]:'';
-      const acts=cur?'':on?(on.status==='completed'?'<span class="small muted">Completed ✓</span>':`<div class="acts"><span class="small muted">${esc(SL[on.status])}</span><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`):`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(m.title)} completed">✓ Done</button></div>`;
+      const acts=cur?'':on?(on.status==='completed'?'<span class="small muted">Completed ✓</span>':`<div class="acts"><span class="small muted">${esc(SL[on.status])}</span><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(TT(m))} completed">✓ Done</button></div>`):`<div class="acts"><button type="button" class="sec" data-add="${esc(m.id)}">+ Plan</button><button type="button" class="sec" data-done="${esc(m.id)}" aria-label="Mark ${esc(TT(m))} completed">✓ Done</button></div>`;
       return `<li class="${cur?'cur':''}${x.main?'':' ex'}"><span class="dot">${x.main?no:''}</span>
         <a class="wo-c" href="#/anime/${esc(m.id)}">${url(m.thumb||m.img)?`<img src="${esc(m.thumb||m.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(m.title,'ph')}
-        <div><span class="wo-l">${esc(lab)}</span><b>${esc(m.title)}</b><span class="small muted">${esc([when,m.type,m.total?m.total+' eps':'',st].filter(Boolean).join(' · '))}</span></div></a>
+        <div><span class="wo-l">${esc(lab)}</span><b>${esc(TT(m))}</b><span class="small muted">${esc([when,m.type,m.total?m.total+' eps':'',st].filter(Boolean).join(' · '))}</span></div></a>
         ${acts}</li>`}).join('')}</ol>
     ${extras?`<button type="button" class="sec" id="woMore" style="margin-top:10px">${woShowAll?'Hide':'Show'} side stories &amp; specials (${extras})</button>`:''}`;
     $('#woMore')?.addEventListener('click',()=>{woShowAll=!woShowAll;draw()});
@@ -570,7 +582,7 @@ function hero(m,full){
   const k=[[m.mal?(+m.mal).toFixed(1):'–','Average score'],[rk?'#'+rk.rank:'–','Top rated'],[pk?'#'+pk.rank:'–','Most popular'],[full?.popularity?full.popularity.toLocaleString():'–','Members']];
   const aired='';
   $('#hero').innerHTML=`<div class="hero">${url(m.img)?`<img src="${esc(m.img)}" alt="" referrerpolicy="no-referrer">`:ph(m.title||'?','ph')}
-  <div><h1>${esc(m.title)}</h1>${m.en&&m.en!==m.title?`<div class="alt">${esc(m.en)}</div>`:''}${m.jp?`<div class="alt">${esc(m.jp)}</div>`:''}
+  <div><h1>${esc(TT(m))}</h1>${TALT(m)?`<div class="alt">${esc(TALT(m))}</div>`:''}${m.jp?`<div class="alt">${esc(m.jp)}</div>`:''}
   <div class="alt">${esc([m.type,m.total?m.total+' eps':'',m.airing,m.season&&m.year?m.season[0].toUpperCase()+m.season.slice(1)+' '+m.year:aired,(m.studios||[]).join(', ')].filter(Boolean).join(' · '))}</div>
   <div class="tags">${(m.genres||[]).map(g=>`<span>${esc(g)}</span>`).join('')}</div>
   ${m.id!=null&&m.title&&m.title!=='Loading…'?`<button type="button" class="sec share" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>Share</button>`:''}</div></div>
@@ -586,23 +598,27 @@ function mineBox(id){
       const st=b.dataset.st;const it=mergeMeta({id,status:st,ep:st==='completed'?m.total||0:0,score:0,start:st==='watching'||st==='completed'?today():'',end:st==='completed'?today():'',notes:''},m);
       save(it);mineBox(id);toast('Added to '+SL[st],()=>{remove(id);mineBox(id)});
     }));return}
-  box.innerHTML=`<div class="mine"><div class="two"><label class="f">Status<select id="mSt">${ST.map(k=>`<option value="${k}">${SL[k]}</option>`).join('')}</select></label>
-  <label class="f">My score<select id="mSc"><option value="0">No score</option>${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option value="${n}">${n}</option>`).join('')}</select></label></div>
-  <label class="f">Episodes watched${x.total?' (of '+x.total+')':''}<div class="step"><button type="button" data-s="-1" aria-label="One less">−</button><input id="mEp" type="number" min="0" inputmode="numeric"><button type="button" data-s="1" aria-label="One more">+</button></div></label>
+  const more=!!prefs.mineMore;
+  box.innerHTML=`<div class="mine"><div class="mine3"><label class="f">Status<select id="mSt">${ST.map(k=>`<option value="${k}">${SL[k]}</option>`).join('')}</select></label>
+  <label class="f">Score<select id="mSc"><option value="0">–</option>${[10,9,8,7,6,5,4,3,2,1].map(n=>`<option value="${n}">${n}</option>`).join('')}</select></label>
+  <label class="f">Episodes${x.total?' / '+x.total:''}<div class="step"><button type="button" data-s="-1" aria-label="One less">−</button><input id="mEp" type="number" min="0" inputmode="numeric"><button type="button" data-s="1" aria-label="One more">+</button></div></label></div>
+  <button type="button" class="more" id="mMore" aria-expanded="${more}">${more?'Less':'More'} <span aria-hidden="true">${more?'▴':'▾'}</span></button>
+  <div id="mExtra" class="mextra" ${more?'':'hidden'}>
   <div class="two"><label class="f">Started<input id="mStart" type="date"></label><label class="f">Finished<input id="mEnd" type="date"></label></div>
   <label class="f">Notes<textarea id="mNotes" rows="2"></textarea></label>
-  <div style="display:flex;justify-content:space-between;align-items:center"><span class="small muted">Changes save automatically.</span><button type="button" class="danger" id="mDel">Remove</button></div></div>`;
+  <div style="display:flex;justify-content:space-between;align-items:center"><span class="small muted">Changes save automatically.</span><button type="button" class="danger" id="mDel">Remove from list</button></div></div></div>`;
+  $('#mMore').addEventListener('click',()=>{prefs.mineMore=!prefs.mineMore;store.set('at.prefs',prefs);const o=prefs.mineMore;$('#mExtra').hidden=!o;$('#mMore').setAttribute('aria-expanded',o);$('#mMore').innerHTML=`${o?'Less':'More'} <span aria-hidden="true">${o?'▴':'▾'}</span>`});
   $('#mSt').value=x.status;$('#mSc').value=x.score||0;$('#mEp').value=x.ep||0;$('#mStart').value=x.start||'';$('#mEnd').value=x.end||'';$('#mNotes').value=x.notes||'';
   const upd=()=>{const n={...list[id],status:$('#mSt').value,score:+$('#mSc').value,ep:Math.max(0,+$('#mEp').value||0),start:$('#mStart').value,end:$('#mEnd').value,notes:$('#mNotes').value};
     if(n.total&&n.ep>n.total)n.ep=n.total;
     if(n.status==='completed'&&list[id].status!=='completed'){if(n.total)n.ep=n.total;if(!n.end)n.end=today()}
-    if(n.total&&n.ep>=n.total&&n.status==='watching'){n.status='completed';n.end=n.end||today();toast('Finished '+n.title+'!')}
+    if(n.total&&n.ep>=n.total&&n.status==='watching'){n.status='completed';n.end=n.end||today();toast('Finished '+TT(n)+'!')}
     if(n.ep>0&&!n.start)n.start=today();
     save(n);$('#mSt').value=n.status;$('#mEp').value=n.ep;$('#mEnd').value=n.end||'';$('#mStart').value=n.start||''};
   ['mSt','mSc','mEp','mStart','mEnd'].forEach(i=>$('#'+i).addEventListener('change',upd));
   $('#mNotes').addEventListener('input',()=>{list[id].notes=$('#mNotes').value;persist()});
   box.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{$('#mEp').value=Math.max(0,(+$('#mEp').value||0)+ +b.dataset.s);upd()}));
-  let arm=false;$('#mDel').addEventListener('click',()=>{if(!arm){arm=true;$('#mDel').textContent='Tap again to remove';return}const prev=list[id];remove(id);mineBox(id);toast('Removed '+prev.title,()=>{save(prev);mineBox(id)})});
+  let arm=false;$('#mDel').addEventListener('click',()=>{if(!arm){arm=true;$('#mDel').textContent='Tap again to remove';return}const prev=list[id];remove(id);mineBox(id);toast('Removed '+TT(prev),()=>{save(prev);mineBox(id)})});
 }
 
 /* ---------- discover: taste learned from what you watch (scores only boost it) ---------- */
@@ -657,7 +673,7 @@ function vDiscover(t){
   <p class="small muted" style="margin:0">${seeds.length||tt?'Shows that match the genres and themes you watch most, plus what fans of your favourites also liked.':'Finish or start watching a few shows to get picks here.'}</p><div id="fy"></div></section>
   <section class="sect"><h2>Airing now, for your taste</h2><p class="small muted" style="margin:0">Currently airing shows not on your list${tt?', ranked by how well they match your taste':', by average score'}.</p><div id="season"><p class="status">Loading…</p></div></section>
   <section class="sect"><h2>Up next from your plan</h2><p class="small muted" style="margin:0">Your Plan to watch list${tt?', ranked by fit to your taste':''}.</p>
-  <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(x.title)}</b> ${airTag(x,'pill')}<div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'Score '+(+x.mal).toFixed(1):''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f,tt)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
+  <div>${plan.length?plan.map(({x,f})=>`<a class="qrow" href="#/anime/${esc(x.id)}">${url(x.thumb||x.img)?`<img src="${esc(x.thumb||x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:ph(x.title,'ph')}<div><b>${esc(TT(x))}</b> ${airTag(x,'pill')}<div class="small muted">${esc([x.type,x.year,x.total?x.total+' eps':'',x.mal?'Score '+(+x.mal).toFixed(1):''].filter(Boolean).join(' · '))}</div></div>${f!=null?`<span class="fit">${fitLab(f,tt)}</span>`:'<span></span>'}</a>`).join(''):'<p class="status">Nothing planned yet.</p>'}</div></section>
   <div style="height:20px"></div></main>`;
   const el=app.querySelector('main');bindAdd(el);
   el.addEventListener('click',e=>{const b=e.target.closest('[data-hide]');if(!b)return;const m=metaCache[b.dataset.hide];hidden[b.dataset.hide]=m?.title||1;store.set('at.hidden',hidden);b.closest('.pc').remove();toast('Hidden '+(m?.title||''))});
@@ -938,11 +954,14 @@ function vSettings(){
   <section class="sect"><h2>Theme colour</h2><p class="small muted" style="margin:0">Used for the header, buttons and highlights.</p>
   <div class="sw" id="sw">${COLORS.map(([h,n])=>`<button type="button" data-c="${h}" aria-label="${n}" aria-pressed="${cur===h}" style="background:${h}"></button>`).join('')}
   <label title="Pick any colour" aria-label="Custom colour" style="${COLORS.some(c=>c[0]===cur)?'':'border:3px solid var(--ink);background:'+esc(cur)}">＋<input type="color" id="cc" value="${esc(cur)}"></label></div></section>
+  <section class="sect"><h2>Anime titles</h2><p class="small muted" style="margin:0">How show names appear across the app. If a show has no English title, the Japanese one is used.</p><div class="seg" id="tlang">${[['romaji','Japanese (Romaji)'],['en','English']].map(([k,l])=>`<button type="button" class="chip" data-t="${k}" aria-pressed="${(prefs.titleLang||'romaji')===k}">${l}</button>`).join('')}</div><p class="small muted" id="tlEx" style="margin:8px 0 0"></p></section>
   <section class="sect"><h2>Light or dark</h2><div class="seg" id="mode">${[['auto','Match phone'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" class="chip" data-m="${k}" aria-pressed="${(th.mode||'auto')===k}">${l}</button>`).join('')}</div></section>
   <section class="sect"><h2>Font</h2><div class="fonts" id="fonts">${Object.entries(FONTS).map(([k,f])=>`<button type="button" data-f="${k}" aria-pressed="${(th.font||'poster')===k}"><b style="font-family:${f.d},sans-serif;font-weight:${f.w||400}">${f.n}</b><span style="font-family:${f.b},sans-serif">Sousou no Frieren · 28 eps</span></button>`).join('')}</div></section>
   <section class="sect"><button type="button" class="sec" id="reset">Reset to default</button></section><div style="height:20px"></div></main>`;
   $('#sw').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setTheme({color:b.dataset.c})});
   $('#cc').addEventListener('change',e=>setTheme({color:e.target.value}));
+  $('#tlEx').textContent='Example: '+TT({title:'Sousou no Frieren',en:'Frieren: Beyond Journey’s End'});
+  $('#tlang').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;prefs.titleLang=b.dataset.t;store.set('at.prefs',prefs);localStorage.removeItem('at.foryou');vSettings()});
   $('#mode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setTheme({mode:b.dataset.m})});
   $('#fonts').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b)setTheme({font:b.dataset.f})});
   bindMal();
