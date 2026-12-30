@@ -175,6 +175,16 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mute)}
 .wn-c h2{font-size:22px}
 .wn-c .pri{margin-top:10px}
 @media(min-width:700px){.wn{place-items:center}}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:15;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgb(0 0 0 / .3);max-height:min(70vh,520px);overflow:auto;padding:6px}
+.sg{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;text-decoration:none;color:inherit;min-height:52px}
+.sg:hover,.sg[aria-selected=true]{background:var(--field)}
+.sg img,.sg .ph{width:40px;height:56px;border-radius:6px;object-fit:cover;background:var(--field);font-size:16px}
+.sg b{display:block;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.sg-r{grid-template-columns:24px minmax(0,1fr);min-height:44px}
+.sg-i{color:var(--mute);text-align:center}
+.sg-all{grid-template-columns:1fr;color:var(--red);font-weight:700;font-size:14px;min-height:44px}
+.sg-h{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:var(--mute);padding:8px 8px 2px}
+.sg-clr{min-height:28px;padding:0 6px;font-size:12px;color:var(--red)}
 .air-box{margin-top:10px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
 .air-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .air-st{font-weight:700;font-size:14px;border-radius:999px;padding:4px 12px;background:var(--field)}
@@ -371,10 +381,10 @@ function logEp(id){
 let sCtl=0;
 function vSearch(q,t){
   app.innerHTML=`<main class="wrap"><section class="sect"><h2>Search anime</h2>
-  <form id="sf" class="tools" style="margin-top:10px"><input id="sq" type="search" placeholder="Title, e.g. Frieren" aria-label="Search titles" value="${esc(q)}" autocomplete="off"><button class="pri" type="submit">Search</button></form></section>
+  <form id="sf" class="tools" style="margin-top:10px;position:relative"><input id="sq" type="search" placeholder="Title, e.g. Frieren" aria-label="Search titles" value="${esc(q)}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list"><button class="pri" type="submit">Search</button><div id="sug" class="sug" role="listbox" hidden></div></form></section>
   <div id="sres"></div></main>`;
-  $('#sf').addEventListener('submit',e=>{e.preventDefault();const v=$('#sq').value.trim();if(v)location.hash='#/search/'+encodeURIComponent(v)});
-  bindAdd($('#sres'));
+  $('#sf').addEventListener('submit',e=>{e.preventDefault();const v=$('#sq').value.trim();if(!v)return;addRecent(v);hideSug();location.hash='#/search/'+encodeURIComponent(v)});
+  bindAdd($('#sres'));bindSug();
   if(!q){$('#sq').focus();showTop(t);return}
   doSearch(q,t);
 }
@@ -422,6 +432,49 @@ function bindAdd(el){
     b.parentElement.outerHTML=`<span class="small muted">Plan to watch ✓</span>`;
     toast('Added '+TT(m),()=>remove(m.id));
   });
+}
+
+/* ---------- search suggestions ---------- */
+let sugTok=0,sugTimer=0,sugSel=-1,sugItems=[];
+const addRecent=v=>{const r=(prefs.recent||[]).filter(x=>x.toLowerCase()!==v.toLowerCase());r.unshift(v);prefs.recent=r.slice(0,8);store.set('at.prefs',prefs)};
+function hideSug(){const b=$('#sug');if(b){b.hidden=true;$('#sq')?.setAttribute('aria-expanded','false')}sugSel=-1}
+function drawSug(html){const b=$('#sug');if(!b)return;b.innerHTML=html;b.hidden=!html;$('#sq').setAttribute('aria-expanded',String(!!html));sugSel=-1;sugItems=[...b.querySelectorAll('[data-go]')]}
+const sugRow=(m,tag)=>`<a class="sg" role="option" data-go="#/anime/${esc(m.id)}" href="#/anime/${esc(m.id)}">${url(m.thumb||m.img)?`<img src="${esc(m.thumb||m.img)}" alt="" referrerpolicy="no-referrer">`:ph(TT(m),'ph')}<span><b>${esc(TT(m))}</b><span class="small muted">${esc([m.type,m.year,tag].filter(Boolean).join(' · '))}</span></span>${airTag(m,'pill')}</a>`;
+function recentSug(){
+  const r=prefs.recent||[];if(!r.length)return hideSug();
+  drawSug(`<div class="sg-h"><span>Recent searches</span><button type="button" class="sg-clr" id="sgClr">Clear</button></div>${r.map(v=>`<a class="sg sg-r" role="option" data-go="#/search/${esc(encodeURIComponent(v))}" href="#/search/${esc(encodeURIComponent(v))}"><span class="sg-i" aria-hidden="true">↺</span><span><b>${esc(v)}</b></span></a>`).join('')}`);
+  $('#sgClr')?.addEventListener('mousedown',e=>{e.preventDefault();prefs.recent=[];store.set('at.prefs',prefs);hideSug()});
+}
+function suggest(v){
+  const t=++sugTok,nq=norm(v);
+  const mine=all().filter(x=>norm(x.title+' '+(x.en||'')).includes(nq)).sort((a,b)=>(b.pop||0)-(a.pop||0)).slice(0,3);
+  const head=mine.length?`<div class="sg-h"><span>On your list</span></div>${mine.map(x=>sugRow(x,SL[x.status])).join('')}`:'';
+  drawSug(head+'<div class="sg-h"><span>Searching AniList…</span></div>');
+  clearTimeout(sugTimer);
+  sugTimer=setTimeout(async()=>{
+    try{
+      const j=await gql(`query($q:String){Page(perPage:6){media(search:$q,type:ANIME,isAdult:false,sort:[SEARCH_MATCH,POPULARITY_DESC]){${F}}}}`,{q:v});
+      if(t!==sugTok||!$('#sug'))return;
+      const ids=new Set(mine.map(x=>x.id));
+      const r=(j.Page?.media||[]).map(fromA).filter(m=>!ids.has(m.id));
+      r.forEach(m=>metaCache[m.id]=m);
+      drawSug(head+(r.length?`<div class="sg-h"><span>Suggestions</span></div>${r.map(m=>sugRow(m,list[m.id]?SL[list[m.id].status]:'')).join('')}`:mine.length?'':'<div class="sg-h"><span>No matches. Press Search to try anyway.</span></div>')+`<a class="sg sg-all" role="option" data-go="#/search/${esc(encodeURIComponent(v))}" href="#/search/${esc(encodeURIComponent(v))}">See all results for “${esc(v)}”</a>`);
+    }catch{if(t===sugTok)drawSug(head)}
+  },350);
+}
+function bindSug(){
+  const i=$('#sq'),b=$('#sug');if(!i)return;
+  i.addEventListener('input',()=>{const v=i.value.trim();if(v.length>=2)suggest(v);else{sugTok++;clearTimeout(sugTimer);v?hideSug():recentSug()}});
+  i.addEventListener('focus',()=>{const v=i.value.trim();if(!v)recentSug()});
+  i.addEventListener('blur',()=>setTimeout(hideSug,150));
+  i.addEventListener('keydown',e=>{
+    if(b.hidden||!sugItems.length)return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sugSel=(sugSel+(e.key==='ArrowDown'?1:-1)+sugItems.length)%sugItems.length;sugItems.forEach((x,k)=>x.setAttribute('aria-selected',k===sugSel))}
+    else if(e.key==='Enter'&&sugSel>=0){e.preventDefault();sugItems[sugSel].click()}
+    else if(e.key==='Escape')hideSug();
+  });
+  b.addEventListener('mousedown',e=>e.preventDefault());
+  b.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(!a)return;const v=i.value.trim();if(v.length>=2)addRecent(v);hideSug()});
 }
 
 /* ---------- anime detail ---------- */
@@ -935,7 +988,7 @@ function bindMal(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mal&&Date.now()-(mal.last||0)>120000)malSync()});
 
 /* ---------- what's new ---------- */
-/*CHANGES*/const CHANGES=[{"v": "1.10", "date": "2026-12-30", "title": "Accurate Where to watch", "items": ["Where to watch only shows services officially listed for a show. Crunchyroll and Netflix searches appear only when no official service is listed, and are labelled as searches."]}, {"v": "1.9", "date": "2026-12-29", "title": "Icons, tidier list box, English titles", "items": ["Where to watch now shows each service's icon (Crunchyroll, Netflix, Prime Video and more).", "The \"your list\" box on a show's page shows only Status, Score and Episodes. Tap More for dates, notes and Remove.", "New setting: show anime titles in Japanese (Romaji) or English.", "What's new: this panel, plus a changelog on GitHub."]}, {"v": "1.8", "date": "2026-12-29", "title": "Where to watch", "items": ["Every show's page lists where to stream it: official pages from AniList, Crunchyroll and Netflix search, and JustWatch for every legal service in your country."]}, {"v": "1.7", "date": "2026-12-28", "title": "Airing tags and swiping", "items": ["Posters and list rows are tagged Airing, Finished or Upcoming.", "Swipe left or right on My list to switch between Watching, Plan to watch, Completed and the other lists.", "Airing and upcoming shows refresh their status once a day."]}, {"v": "1.6", "date": "2026-12-20", "title": "Watch order", "items": ["Each show's page has a release-order timeline of its prequels, sequels and side stories, with + Plan and ✓ Done on every entry."]}, {"v": "1.5", "date": "2026-12-15", "title": "Share", "items": ["Share button on every show's page sends a short summary and a link that opens the show in the app."]}, {"v": "1.4", "date": "2026-12-14", "title": "Stats tweaks", "items": ["Stats ranks genres by how many shows you've watched in each.", "Removed mean score from the My list header.", "Updates now show up as soon as you reopen the app."]}, {"v": "1.3", "date": "2026-12-12", "title": "Smarter picks and airing info", "items": ["Recommendations learn from the genres and themes you actually watch; scores only add to it.", "Sort each list by most popular, community score, newest, recently finished and more.", "✓ Done button on posters to mark a show completed in one tap.", "Airing panel on show pages: episodes out, episodes left and a countdown to the next one.", "Header logo, and a neutral phone navigation bar."]}, {"v": "1.2", "date": "2026-12-12", "title": "MyAnimeList sync", "items": ["Sign in with MyAnimeList to keep your list in sync both ways."]}, {"v": "1.1", "date": "2026-12-12", "title": "Seasons and appearance", "items": ["Seasons tab: this season, last season, next season and any season back to 1970.", "Theme colours, light or dark mode, and six font styles.", "Import the MyAnimeList .xml.gz export directly, with no unzipping."]}, {"v": "1.0", "date": "2026-12-12", "title": "First release", "items": ["Your anime list with episode logging, scores and notes.", "Search with covers, scores, characters and voice actors.", "Discover picks, Stats, MyAnimeList import, backups and offline use.", "Installs on Android and iPhone home screens."]}];/*END*/
+/*CHANGES*/const CHANGES=[{"v": "1.11", "date": "2026-12-30", "title": "Search suggestions", "items": ["Suggestions appear as you type in Search: matches from your own list first, then from AniList, with covers and airing tags.", "Tap a suggestion to open the show, or press Search for all results.", "Recent searches show when the search box is empty."]}, {"v": "1.10", "date": "2026-12-30", "title": "Accurate Where to watch", "items": ["Where to watch only shows services officially listed for a show. Crunchyroll and Netflix searches appear only when no official service is listed, and are labelled as searches."]}, {"v": "1.9", "date": "2026-12-29", "title": "Icons, tidier list box, English titles", "items": ["Where to watch now shows each service's icon (Crunchyroll, Netflix, Prime Video and more).", "The \"your list\" box on a show's page shows only Status, Score and Episodes. Tap More for dates, notes and Remove.", "New setting: show anime titles in Japanese (Romaji) or English.", "What's new: this panel, plus a changelog on GitHub."]}, {"v": "1.8", "date": "2026-12-29", "title": "Where to watch", "items": ["Every show's page lists where to stream it: official pages from AniList, Crunchyroll and Netflix search, and JustWatch for every legal service in your country."]}, {"v": "1.7", "date": "2026-12-28", "title": "Airing tags and swiping", "items": ["Posters and list rows are tagged Airing, Finished or Upcoming.", "Swipe left or right on My list to switch between Watching, Plan to watch, Completed and the other lists.", "Airing and upcoming shows refresh their status once a day."]}, {"v": "1.6", "date": "2026-12-20", "title": "Watch order", "items": ["Each show's page has a release-order timeline of its prequels, sequels and side stories, with + Plan and ✓ Done on every entry."]}, {"v": "1.5", "date": "2026-12-15", "title": "Share", "items": ["Share button on every show's page sends a short summary and a link that opens the show in the app."]}, {"v": "1.4", "date": "2026-12-14", "title": "Stats tweaks", "items": ["Stats ranks genres by how many shows you've watched in each.", "Removed mean score from the My list header.", "Updates now show up as soon as you reopen the app."]}, {"v": "1.3", "date": "2026-12-12", "title": "Smarter picks and airing info", "items": ["Recommendations learn from the genres and themes you actually watch; scores only add to it.", "Sort each list by most popular, community score, newest, recently finished and more.", "✓ Done button on posters to mark a show completed in one tap.", "Airing panel on show pages: episodes out, episodes left and a countdown to the next one.", "Header logo, and a neutral phone navigation bar."]}, {"v": "1.2", "date": "2026-12-12", "title": "MyAnimeList sync", "items": ["Sign in with MyAnimeList to keep your list in sync both ways."]}, {"v": "1.1", "date": "2026-12-12", "title": "Seasons and appearance", "items": ["Seasons tab: this season, last season, next season and any season back to 1970.", "Theme colours, light or dark mode, and six font styles.", "Import the MyAnimeList .xml.gz export directly, with no unzipping."]}, {"v": "1.0", "date": "2026-12-12", "title": "First release", "items": ["Your anime list with episode logging, scores and notes.", "Search with covers, scores, characters and voice actors.", "Discover picks, Stats, MyAnimeList import, backups and offline use.", "Installs on Android and iPhone home screens."]}];/*END*/
 const APP_VERSION=CHANGES[0].v;
 const fmtRel=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 const relHTML=c=>`<div class="rel"><div class="rel-h"><b>v${esc(c.v)} · ${esc(c.title)}</b><span class="small muted">${esc(fmtRel(c.date))}</span></div><ul>${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`;

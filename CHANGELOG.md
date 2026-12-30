@@ -2,6 +2,13 @@
 
 What changed in each version of Anime tracker.
 
+## v1.11: Search suggestions
+_30 December 2026_
+
+- Suggestions appear as you type in Search: matches from your own list first, then from AniList, with covers and airing tags.
+- Tap a suggestion to open the show, or press Search for all results.
+- Recent searches show when the search box is empty.
+
 ## v1.10: Accurate Where to watch
 _30 December 2026_
 
