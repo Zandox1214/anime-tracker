@@ -2,6 +2,11 @@
 
 What changed in each version of Anime tracker.
 
+## v1.10: Accurate Where to watch
+_30 December 2026_
+
+- Where to watch only shows services officially listed for a show. Crunchyroll and Netflix searches appear only when no official service is listed, and are labelled as searches.
+
 ## v1.9: Icons, tidier list box, English titles
 _29 December 2026_
 
